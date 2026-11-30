@@ -1,0 +1,4 @@
+/bin/
+*.test
+*.prof
+/compat-report.json
