@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Benchmark everystate-go against everystate: wall time, states/s and peak RSS.
+"""Benchmark goat against everystate: wall time, states/s and peak RSS.
 
-usage: bench/bench.py [--ours bin/everystate] [--oracle PATH] [--workers 1,8,32] [--reps 3]
+usage: bench/bench.py [--ours bin/goat] [--oracle PATH] [--workers 1,8,32] [--reps 3]
 """
 import argparse, json, os, resource, subprocess, time
 
@@ -30,7 +30,7 @@ def distinct(binary, d, spec, cfg):
     return json.loads(out.strip().splitlines()[-1])['distinct']
 
 ap = argparse.ArgumentParser()
-ap.add_argument('--ours', default='bin/everystate')
+ap.add_argument('--ours', default='bin/goat')
 ap.add_argument('--oracle', default='/tmp/research-everystate/target/release/everystate')
 ap.add_argument('--workers', default='1,8,32')
 ap.add_argument('--reps', type=int, default=3)

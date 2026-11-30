@@ -1,15 +1,15 @@
-package everystate
+package goat
 
 import (
 	"errors"
 	"os"
 	"path/filepath"
 
-	"github.com/taigrr/everystate-go/cfg"
-	"github.com/taigrr/everystate-go/internal/run"
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/eval"
-	"github.com/taigrr/everystate-go/tla/parser"
+	"github.com/taigrr/goat/cfg"
+	"github.com/taigrr/goat/internal/run"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/eval"
+	"github.com/taigrr/goat/tla/parser"
 )
 
 // Definition is an operator or function defined in a module.
@@ -102,7 +102,7 @@ func Validate(src Source) (*Validation, error) {
 	if _, err := cfg.Parse(src.Config); err != nil {
 		return &Validation{Kind: "config", Message: err.Error()}, nil
 	}
-	dir, err := os.MkdirTemp("", "everystate-")
+	dir, err := os.MkdirTemp("", "goat-")
 	if err != nil {
 		return nil, err
 	}
@@ -112,7 +112,7 @@ func Validate(src Source) (*Validation, error) {
 	}
 	for name, text := range src.Modules {
 		if filepath.Base(name) != name {
-			return nil, errors.New("everystate: bad module name " + name)
+			return nil, errors.New("goat: bad module name " + name)
 		}
 		if err := os.WriteFile(filepath.Join(dir, name+".tla"), []byte(text), 0o644); err != nil {
 			return nil, err

@@ -3,8 +3,8 @@
 package eval
 
 import (
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Level of an expression: constant, state, action, temporal.

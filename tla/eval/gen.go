@@ -4,8 +4,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // gen enumerates the assignments that satisfy an initial predicate or a next-state action.

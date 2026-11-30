@@ -1,4 +1,4 @@
-module github.com/taigrr/everystate-go
+module github.com/taigrr/goat
 
 go 1.27.4
 

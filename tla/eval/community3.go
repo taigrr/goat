@@ -3,7 +3,7 @@ package eval
 import (
 	"strings"
 
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // More community-module natives, following the behaviour of TLC's Java overrides.

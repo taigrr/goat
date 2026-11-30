@@ -3,7 +3,7 @@ package parser
 import (
 	"testing"
 
-	"github.com/taigrr/everystate-go/tla/ast"
+	"github.com/taigrr/goat/tla/ast"
 )
 
 func TestExpr(t *testing.T) {

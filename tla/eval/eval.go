@@ -1,7 +1,7 @@
 package eval
 
 import (
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Ctx is the state an expression is evaluated in.

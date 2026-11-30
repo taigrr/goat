@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/taigrr/everystate-go/tla/lexer"
+	"github.com/taigrr/goat/tla/lexer"
 )
 
 // ValueKind classifies a configuration value.

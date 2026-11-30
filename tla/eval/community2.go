@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/value"
 )
 
 func strArg(v value.Value, i int, op string) string {

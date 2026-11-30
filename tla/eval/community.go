@@ -3,7 +3,7 @@ package eval
 import (
 	"strings"
 
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // overrides are native implementations of community-module operators (TLC overrides them with

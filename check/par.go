@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/taigrr/everystate-go/tla/eval"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/eval"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // The parallel search is speculative: worker goroutines expand the states of the queue ahead of

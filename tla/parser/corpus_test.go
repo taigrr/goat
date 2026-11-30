@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/taigrr/everystate-go/tla/ast"
+	"github.com/taigrr/goat/tla/ast"
 )
 
 // TestCorpus parses every module of the compat corpus.

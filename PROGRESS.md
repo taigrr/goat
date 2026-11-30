@@ -1,5 +1,8 @@
 # Progress
 
+Project name: **goat** (module github.com/taigrr/goat; repo dir ~/code/foss/goat; binaries `goat`,
+`goat-mcp`; drop-in for `everystate` by name via install/symlink).
+
 ## Clean-room rule
 Implemented from the TLA+ language definition (Specifying Systems, the TLA+ grammar) and from the
 observed behaviour of the everystate 0.4.2 binary (used as an oracle). everystate's Rust source is

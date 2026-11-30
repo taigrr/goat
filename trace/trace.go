@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/taigrr/everystate-go/check"
-	"github.com/taigrr/everystate-go/tla/eval"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/check"
+	"github.com/taigrr/goat/tla/eval"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Now is the time stamp TLC prints.

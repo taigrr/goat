@@ -1,4 +1,4 @@
-package everystate_test
+package goat_test
 
 import (
 	"context"
@@ -6,11 +6,11 @@ import (
 	"strings"
 	"testing"
 
-	everystate "github.com/taigrr/everystate-go"
+	"github.com/taigrr/goat"
 )
 
 func TestCheckDocQueue(t *testing.T) {
-	res, err := everystate.Check(context.Background(), everystate.Options{Spec: "testdata/local/DocQueue-DocQueue/DocQueue.tla"})
+	res, err := goat.Check(context.Background(), goat.Options{Spec: "testdata/local/DocQueue-DocQueue/DocQueue.tla"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,8 +25,8 @@ func TestCheckDocQueue(t *testing.T) {
 func TestCheckSource(t *testing.T) {
 	tla := "---- MODULE Counter ----\nEXTENDS Naturals\nVARIABLE n\nInit == n = 0\nNext == n < 3 /\\ n' = n + 1\nSmall == n < 2\n===="
 	for _, workers := range []int{1, 4} {
-		res, err := everystate.CheckSource(context.Background(), everystate.Source{Module: tla, Config: "INIT Init\nNEXT Next\nINVARIANT Small\n"},
-			everystate.Options{Workers: workers, Text: true})
+		res, err := goat.CheckSource(context.Background(), goat.Source{Module: tla, Config: "INIT Init\nNEXT Next\nINVARIANT Small\n"},
+			goat.Options{Workers: workers, Text: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -37,7 +37,7 @@ func TestCheckSource(t *testing.T) {
 }
 
 func TestSetupError(t *testing.T) {
-	res, err := everystate.CheckSource(context.Background(), everystate.Source{Module: "---- MODULE M ----\nFoo == Bar\n====", Config: "INIT Foo\nNEXT Foo\n"}, everystate.Options{})
+	res, err := goat.CheckSource(context.Background(), goat.Source{Module: "---- MODULE M ----\nFoo == Bar\n====", Config: "INIT Foo\nNEXT Foo\n"}, goat.Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func TestSetupError(t *testing.T) {
 }
 
 func ExampleCheck() {
-	res, err := everystate.Check(context.Background(), everystate.Options{Spec: "testdata/upstream/examples/Counter/Counter.tla"})
+	res, err := goat.Check(context.Background(), goat.Options{Spec: "testdata/upstream/examples/Counter/Counter.tla"})
 	if err != nil {
 		panic(err)
 	}

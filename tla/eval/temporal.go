@@ -3,8 +3,8 @@ package eval
 import (
 	"sync/atomic"
 
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // LTL is a temporal formula in negation normal form over state and action atoms.

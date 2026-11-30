@@ -3,7 +3,7 @@ package check
 import (
 	"sync/atomic"
 
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/value"
 )
 
 const chunkSize = 1 << 22

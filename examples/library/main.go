@@ -1,4 +1,4 @@
-// Command library shows the everystate-go library API: check a specification given as text and
+// Command library shows the goat library API: check a specification given as text and
 // print the counterexample.
 package main
 
@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"log"
 
-	everystate "github.com/taigrr/everystate-go"
+	"github.com/taigrr/goat"
 )
 
 const spec = `---- MODULE Transfer ----
@@ -24,8 +24,8 @@ Conserved == alice + bob = 10
 const cfg = "INIT Init\nNEXT Next\nINVARIANT Conserved\nCHECK_DEADLOCK FALSE\n"
 
 func main() {
-	res, err := everystate.CheckSource(context.Background(), everystate.Source{Module: spec, Config: cfg},
-		everystate.Options{Workers: 4})
+	res, err := goat.CheckSource(context.Background(), goat.Source{Module: spec, Config: cfg},
+		goat.Options{Workers: 4})
 	if err != nil {
 		log.Fatal(err)
 	}

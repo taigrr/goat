@@ -16,11 +16,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/taigrr/everystate-go/check"
-	"github.com/taigrr/everystate-go/tla/eval"
-	"github.com/taigrr/everystate-go/tla/parser"
-	"github.com/taigrr/everystate-go/tla/value"
-	"github.com/taigrr/everystate-go/trace"
+	"github.com/taigrr/goat/check"
+	"github.com/taigrr/goat/tla/eval"
+	"github.com/taigrr/goat/tla/parser"
+	"github.com/taigrr/goat/tla/value"
+	"github.com/taigrr/goat/trace"
 )
 
 // Version is the engine version printed in banners.
@@ -98,12 +98,12 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		}
 	}
 	if text {
-		fmt.Fprintln(out, "TLC2 Version 2.19 of 08 August 2024 (everystate-go "+Version+")")
+		fmt.Fprintln(out, "TLC2 Version 2.19 of 08 August 2024 (goat "+Version+")")
 		w := "worker"
 		if workers != 1 {
 			w = "workers"
 		}
-		fmt.Fprintf(out, "Running breadth-first search Model-Checking with fp 0 and seed 0 with %d %s on %d cores with 0MB heap and 0MB offheap memory (everystate-go %s, Go, ShardedFPSet, MemStateQueue).\n", workers, w, runtime.NumCPU(), Version)
+		fmt.Fprintf(out, "Running breadth-first search Model-Checking with fp 0 and seed 0 with %d %s on %d cores with 0MB heap and 0MB offheap memory (goat %s, Go, ShardedFPSet, MemStateQueue).\n", workers, w, runtime.NumCPU(), Version)
 		fmt.Fprintf(out, "Parsing file %s\n", abs)
 	}
 	cfgText, err := os.ReadFile(cfgPath)

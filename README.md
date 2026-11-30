@@ -1,12 +1,13 @@
-# everystate-go
+# goat
 
-A clean-room Go reimplementation of [everystate](https://github.com/mattzcarey/everystate), a
+goat is a clean-room Go reimplementation of [everystate](https://github.com/mattzcarey/everystate), a
 TLC-compatible TLA+ model checker. It ships as:
 
-- `everystate`: a drop-in replacement for the everystate 0.4.2 command line (same flags, `.cfg`
-  handling, TLC-style text output, `-json` result object and exit codes);
-- a Go library (`github.com/taigrr/everystate-go`);
-- `everystate-mcp`: a Model Context Protocol server exposing `check_spec`, `parse_spec` and
+- `goat`: a drop-in replacement for the everystate 0.4.2 command line (same flags, `.cfg`
+  handling, TLC-style text output, `-json` result object and exit codes); install or link it as
+  `everystate` where a tool expects that name;
+- a Go library (`github.com/taigrr/goat`);
+- `goat-mcp`: a Model Context Protocol server exposing `check_spec`, `parse_spec` and
   `validate_spec`.
 
 Static binaries (`CGO_ENABLED=0`), no runtime dependencies. License: 0BSD.
@@ -16,14 +17,14 @@ Status: under development; see [PROGRESS.md](PROGRESS.md) for the milestone log 
 ## Install
 
 ```sh
-CGO_ENABLED=0 go install github.com/taigrr/everystate-go/cmd/everystate@latest
-CGO_ENABLED=0 go install github.com/taigrr/everystate-go/cmd/everystate-mcp@latest
+CGO_ENABLED=0 go install github.com/taigrr/goat/cmd/goat@latest
+CGO_ENABLED=0 go install github.com/taigrr/goat/cmd/goat-mcp@latest
 ```
 
 ## Command line
 
 ```sh
-everystate [-config FILE] [-deadlock] [-json] [-workers N|auto] SPEC[.tla]
+goat [-config FILE] [-deadlock] [-json] [-workers N|auto] SPEC[.tla]
 ```
 
 | Exit | Meaning |
@@ -56,8 +57,8 @@ same as with one worker.
 ## Library
 
 ```go
-res, err := everystate.CheckSource(ctx, everystate.Source{Module: tla, Config: cfg},
-	everystate.Options{Workers: 8})
+res, err := goat.CheckSource(ctx, goat.Source{Module: tla, Config: cfg},
+	goat.Options{Workers: 8})
 if err != nil {
 	return err
 }
@@ -68,14 +69,14 @@ if res.Status != "ok" {
 }
 ```
 
-`everystate.Check` checks files on disk; `Parse` and `Validate` parse a module or bind a
+`goat.Check` checks files on disk; `Parse` and `Validate` parse a module or bind a
 configuration without checking. See [examples/library](examples/library/main.go). Checks run one
 at a time within a process (the string table is shared); each uses `Options.Workers` threads.
 
 ## MCP server
 
 ```json
-{"mcpServers": {"everystate": {"command": "everystate-mcp"}}}
+{"mcpServers": {"goat": {"command": "goat-mcp"}}}
 ```
 
 | Tool | Input | Output |
@@ -107,8 +108,8 @@ normalized output (dates, durations, the banner) with outputs recorded from ever
 
 ```sh
 make golden ORACLE=/path/to/everystate   # record
-make compat                               # compare bin/everystate
-bin/compat -bin bin/everystate -modes text,json,text-w8,json-w32 -run liveness
+make compat                               # compare bin/goat
+bin/compat -bin bin/goat -modes text,json,text-w8,json-w32 -run liveness
 ```
 
 The corpus (`testdata/upstream`: everystate's test inputs under their MIT license, plus
@@ -119,13 +120,13 @@ Java. Not implemented yet: parameterized instances, `-simulate`, `-dump`, `-tool
 PlusCal, periodic liveness checking (`-lncheck`), IOUtils' Java serialization.
 
 Known differences: for some liveness violations the cycle printed is a different (valid) cycle
-than TLC's; the banner names everystate-go.
+than TLC's; the banner names goat.
 
 ## Performance
 
 `bench/bench.py` compares wall time and peak memory with everystate (16 cores, 32 threads):
 
-| spec (distinct states) | workers | everystate-go | everystate |
+| spec (distinct states) | workers | goat | everystate |
 |---|---|---|---|
 | workers-ok (340k) | 32 | 0.18 s | 0.17 s |
 | constraints-ok (231k) | 32 | 0.15 s | 0.15 s |
@@ -140,6 +141,6 @@ definition and the observed behaviour of the everystate and TLC binaries; everys
 code was not used. The test inputs under `testdata/upstream/` come from everystate and remain under
 their MIT license (`testdata/upstream/LICENSE`).
 
-Dependencies: only `everystate-mcp` links the official MCP Go SDK
+Dependencies: only `goat-mcp` links the official MCP Go SDK
 (`github.com/modelcontextprotocol/go-sdk`, MIT/Apache-2.0) and its dependencies. The library and
 the command line use the Go standard library only.

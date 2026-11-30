@@ -1,4 +1,4 @@
-// Command everystate is a TLC-compatible TLA+ model checker, a drop-in replacement for the
+// Command goat is a TLC-compatible TLA+ model checker, a drop-in replacement for the
 // everystate 0.4.2 command line.
 package main
 
@@ -12,12 +12,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/taigrr/everystate-go/internal/run"
+	"github.com/taigrr/goat/internal/run"
 )
 
 func usage(w *bufio.Writer) {
-	fmt.Fprintf(w, "everystate-go %s - a TLA+ model checker (TLC-compatible command line)\n\n", run.Version)
-	fmt.Fprintln(w, "Usage: everystate [options] SPEC[.tla]")
+	fmt.Fprintf(w, "goat %s - a TLA+ model checker (TLC-compatible command line)\n\n", run.Version)
+	fmt.Fprintln(w, "Usage: goat [options] SPEC[.tla]")
 	fmt.Fprintln(w, "")
 	fmt.Fprintln(w, "  -config FILE        configuration file (default: SPEC.cfg)")
 	fmt.Fprintln(w, "  -deadlock           do not check for deadlock")

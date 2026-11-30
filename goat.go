@@ -1,8 +1,8 @@
-// Package everystate is a TLC-compatible TLA+ model checker.
+// Package goat is a TLC-compatible TLA+ model checker.
 //
 // Check a specification on disk:
 //
-//	res, err := everystate.Check(ctx, everystate.Options{Spec: "DocQueue.tla"})
+//	res, err := goat.Check(ctx, goat.Options{Spec: "DocQueue.tla"})
 //	if err != nil { ... }
 //	if res.Status != "ok" {
 //		fmt.Println(res.Name, len(res.Trace))
@@ -10,11 +10,11 @@
 //
 // or from source text (for example in a tool that receives the spec as a string):
 //
-//	res, err := everystate.CheckSource(ctx, everystate.Source{Module: tla, Config: cfg}, everystate.Options{})
+//	res, err := goat.CheckSource(ctx, goat.Source{Module: tla, Config: cfg}, goat.Options{})
 //
 // The Result mirrors the command line's -json object field for field; Output holds the
 // TLC-style text the command line prints.
-package everystate
+package goat
 
 import (
 	"bytes"
@@ -26,9 +26,9 @@ import (
 	"path/filepath"
 	"regexp"
 
-	"github.com/taigrr/everystate-go/check"
-	"github.com/taigrr/everystate-go/internal/run"
-	"github.com/taigrr/everystate-go/trace"
+	"github.com/taigrr/goat/check"
+	"github.com/taigrr/goat/internal/run"
+	"github.com/taigrr/goat/trace"
 )
 
 // Options configure a check.
@@ -84,7 +84,7 @@ type Result struct {
 // Check checks the specification named by opts.Spec.
 func Check(ctx context.Context, opts Options) (*Result, error) {
 	if opts.Spec == "" {
-		return nil, errors.New("everystate: no specification given")
+		return nil, errors.New("goat: no specification given")
 	}
 	var buf bytes.Buffer
 	ro := run.Options{Spec: opts.Spec, Config: opts.Config, Workers: opts.Workers, NoDeadlock: opts.NoDeadlock, JSON: !opts.Text}
@@ -126,9 +126,9 @@ var moduleName = regexp.MustCompile(`-{4,}\s*MODULE\s+(\w+)`)
 func CheckSource(ctx context.Context, src Source, opts Options) (*Result, error) {
 	m := moduleName.FindStringSubmatch(src.Module)
 	if m == nil {
-		return nil, errors.New("everystate: the module has no ---- MODULE Name ---- header")
+		return nil, errors.New("goat: the module has no ---- MODULE Name ---- header")
 	}
-	dir, err := os.MkdirTemp("", "everystate-")
+	dir, err := os.MkdirTemp("", "goat-")
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +141,7 @@ func CheckSource(ctx context.Context, src Source, opts Options) (*Result, error)
 	}
 	for name, text := range src.Modules {
 		if filepath.Base(name) != name {
-			return nil, fmt.Errorf("everystate: bad module name %q", name)
+			return nil, fmt.Errorf("goat: bad module name %q", name)
 		}
 		if err := write(name+".tla", text); err != nil {
 			return nil, err
@@ -166,7 +166,7 @@ func parseJSON(out []byte, exit int) (*Result, error) {
 		} `json:"trace"`
 	}
 	if err := json.Unmarshal(last, &raw); err != nil {
-		return nil, fmt.Errorf("everystate: unexpected output %q: %w", last, err)
+		return nil, fmt.Errorf("goat: unexpected output %q: %w", last, err)
 	}
 	res := raw.Result
 	res.Trace = nil

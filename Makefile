@@ -4,9 +4,9 @@ export TMPDIR := /tmp
 
 .PHONY: build test lint compat golden corpus
 build:
-	go build -o bin/everystate ./cmd/everystate
+	go build -o bin/goat ./cmd/goat
 	go build -o bin/compat ./cmd/compat
-	go build -o bin/everystate-mcp ./cmd/everystate-mcp
+	go build -o bin/goat-mcp ./cmd/goat-mcp
 test:
 	go test ./...
 lint:
@@ -14,7 +14,7 @@ lint:
 	go vet ./...
 	staticcheck ./...
 compat: build
-	bin/compat -bin bin/everystate -report compat-report.json
+	bin/compat -bin bin/goat -report compat-report.json
 golden: build
 	bin/compat -record -oracle $(ORACLE)
 corpus:

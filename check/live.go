@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/taigrr/everystate-go/tla/eval"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/eval"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Liveness checking: the negation of each temporal property, conjoined with the fairness of

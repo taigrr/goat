@@ -1,4 +1,4 @@
-// Command everystate-mcp serves the model checker over the Model Context Protocol (stdio).
+// Command goat-mcp serves the model checker over the Model Context Protocol (stdio).
 //
 // Tools:
 //   - check_spec: model-check a TLA+ specification given as text, returning the -json result
@@ -17,8 +17,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	everystate "github.com/taigrr/everystate-go"
-	"github.com/taigrr/everystate-go/internal/run"
+	"github.com/taigrr/goat"
+	"github.com/taigrr/goat/internal/run"
 )
 
 type checkInput struct {
@@ -31,7 +31,7 @@ type checkInput struct {
 }
 
 type checkOutput struct {
-	*everystate.Result
+	*goat.Result
 	Text string `json:"text,omitempty" jsonschema:"TLC-style output (when requested)"`
 }
 
@@ -50,8 +50,8 @@ func checkSpec(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp
 	if workers <= 0 {
 		workers = runtime.NumCPU()
 	}
-	res, err := everystate.CheckSource(ctx, everystate.Source{Module: in.Spec, Config: in.Cfg, Modules: in.Modules},
-		everystate.Options{Workers: workers, NoDeadlock: in.NoDeadlock, Text: in.Text})
+	res, err := goat.CheckSource(ctx, goat.Source{Module: in.Spec, Config: in.Cfg, Modules: in.Modules},
+		goat.Options{Workers: workers, NoDeadlock: in.NoDeadlock, Text: in.Text})
 	if err != nil {
 		return nil, checkOutput{}, err
 	}
@@ -62,10 +62,10 @@ func checkSpec(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp
 	return nil, out, nil
 }
 
-func parseSpec(_ context.Context, _ *mcp.CallToolRequest, in parseInput) (*mcp.CallToolResult, *everystate.ModuleInfo, error) {
-	info, err := everystate.Parse(in.Spec)
+func parseSpec(_ context.Context, _ *mcp.CallToolRequest, in parseInput) (*mcp.CallToolResult, *goat.ModuleInfo, error) {
+	info, err := goat.Parse(in.Spec)
 	if err != nil {
-		var se *everystate.SyntaxError
+		var se *goat.SyntaxError
 		if errors.As(err, &se) {
 			return nil, nil, fmt.Errorf("syntax error at line %d, col %d: %s", se.Line, se.Col, se.Message)
 		}
@@ -74,13 +74,13 @@ func parseSpec(_ context.Context, _ *mcp.CallToolRequest, in parseInput) (*mcp.C
 	return nil, info, nil
 }
 
-func validateSpec(_ context.Context, _ *mcp.CallToolRequest, in validateInput) (*mcp.CallToolResult, *everystate.Validation, error) {
-	v, err := everystate.Validate(everystate.Source{Module: in.Spec, Config: in.Cfg, Modules: in.Modules})
+func validateSpec(_ context.Context, _ *mcp.CallToolRequest, in validateInput) (*mcp.CallToolResult, *goat.Validation, error) {
+	v, err := goat.Validate(goat.Source{Module: in.Spec, Config: in.Cfg, Modules: in.Modules})
 	return nil, v, err
 }
 
 func newServer() *mcp.Server {
-	s := mcp.NewServer(&mcp.Implementation{Name: "everystate-go", Version: run.Version}, &mcp.ServerOptions{
+	s := mcp.NewServer(&mcp.Implementation{Name: "goat", Version: run.Version}, &mcp.ServerOptions{
 		Instructions: "A TLC-compatible TLA+ model checker. Write a TLA+ module and a .cfg, call check_spec, " +
 			"and read the status (ok, invariant, deadlock, liveness, ...) and the counterexample trace.",
 	})
@@ -96,7 +96,7 @@ func main() {
 	version := flag.Bool("version", false, "print the version")
 	flag.Parse()
 	if *version {
-		fmt.Println("everystate-mcp", run.Version)
+		fmt.Println("goat-mcp", run.Version)
 		return
 	}
 	if _, err := os.Stat(os.TempDir()); err != nil {

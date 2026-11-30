@@ -8,12 +8,12 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/taigrr/everystate-go/cfg"
-	"github.com/taigrr/everystate-go/stdlib"
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/lexer"
-	"github.com/taigrr/everystate-go/tla/parser"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/cfg"
+	"github.com/taigrr/goat/stdlib"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/lexer"
+	"github.com/taigrr/goat/tla/parser"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Pred is a named predicate from the configuration (invariant, constraint, property).

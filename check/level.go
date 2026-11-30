@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/taigrr/everystate-go/tla/eval"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/eval"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Level-synchronous parallel search. Every level is expanded by all workers at once; a state

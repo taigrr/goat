@@ -7,8 +7,8 @@ import (
 	"os"
 	"sort"
 
-	"github.com/taigrr/everystate-go/tla/eval"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/eval"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Status values, as everystate's -json output names them.

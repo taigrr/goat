@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Def is a global operator or function definition (user-defined or built in).

@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/taigrr/everystate-go/internal/compat"
+	"github.com/taigrr/goat/internal/compat"
 )
 
 func main() {

@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"regexp"
 
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/lexer"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/lexer"
 )
 
 // Error is a syntax error.

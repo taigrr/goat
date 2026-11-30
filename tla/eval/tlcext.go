@@ -1,7 +1,7 @@
 package eval
 
 import (
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // TLCExt: TLC's extension module, implemented natively (TLC implements it in Java).

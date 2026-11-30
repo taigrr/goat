@@ -8,7 +8,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/value"
 )
 
 type builtinFn func(c *Ctx, env *Env, args []Node) value.Value

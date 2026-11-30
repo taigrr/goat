@@ -1,7 +1,7 @@
 // Package ast defines the syntax tree of TLA+ modules.
 package ast
 
-import "github.com/taigrr/everystate-go/tla/lexer"
+import "github.com/taigrr/goat/tla/lexer"
 
 // Span is a source range; End is the last rune (inclusive), as TLC reports it.
 type Span struct {

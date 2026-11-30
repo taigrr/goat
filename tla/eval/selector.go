@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"strconv"
 
-	"github.com/taigrr/everystate-go/tla/ast"
-	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/goat/tla/ast"
+	"github.com/taigrr/goat/tla/value"
 )
 
 // Subexpression selectors (TLA+ version 2): D(args)!lab(args)!1!<<!:!LetDef(args)!(args)!@.
