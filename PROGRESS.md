@@ -78,3 +78,21 @@ Above ~8 workers the committer and spinning workers limit scaling.
   cycle; its cycle-construction order is not yet reproduced.
 - Not done: periodic liveness checking during the search (-lncheck default thresholds), more than
   1 branch in the "satisfiability problem has N branches" line, \AA/\EE.
+
+## Scaling pass (after M4)
+- New default parallel mode: level-synchronous search (check/level.go). All workers expand a
+  level; new states are claimed in a sharded set with key (level, parent position, successor
+  index), smallest wins, which is exactly the sequential first-discovery. Winners are numbered by
+  prefix sums; the first stopping event (violation, error, deadlock) in sequential order is
+  replayed with the sequential statistics. Used when the spec is not order-dependent and has no
+  temporal properties; otherwise the speculative committer (par.go) is used. A level that would
+  intern a new string falls back to the committer search.
+- Allocation work: continuation slabs instead of closures in action enumeration, reusable
+  per-worker contexts, no copying of successor states, scratch encoding, slim successor records,
+  sorted-set merges for \cup and \.
+- Numbers (16 cores / 32 threads), seconds, everystate-go vs everystate:
+  workers-ok 340k: w8 0.235/0.197, w16 0.191/0.185, w32 0.180/0.172
+  constraints-ok 231k: w32 0.147/0.150; many-init w32 0.047/0.085; DocQueue-Stuck w32 0.046/0.082
+  big N=90 761k: w1 2.52/1.50, w32 0.355/0.296
+- Sequential evaluator is still ~1.7x slower than everystate; the next big step is compiling the
+  AST to closures (or a register VM) instead of the interface type switch.

@@ -131,7 +131,7 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 		}
 	case *nDef:
 		if x.d.builtin == nil && x.d.Level() >= LState {
-			g.run(x.d.Body(), &Env{}, k)
+			g.run(x.d.Body(), emptyEnv, k)
 			return
 		}
 	case *nCall:
@@ -311,7 +311,7 @@ func unchangedVars(n Node, env *Env) ([]int, bool) {
 		return out, true
 	case *nDef:
 		if x.d.builtin == nil {
-			return unchangedVars(x.d.Body(), &Env{})
+			return unchangedVars(x.d.Body(), emptyEnv)
 		}
 	case *nLabel:
 		return unchangedVars(x.x, env)
@@ -336,7 +336,7 @@ func (s *Spec) InitStates(w *Worker, fn func(st []value.Value) bool) {
 			g.stop = true
 		}
 	}
-	g.run(s.Init, &Env{}, nil)
+	g.run(s.Init, emptyEnv, nil)
 }
 
 // Action is one disjunct of the next-state relation, as TLC splits it.
@@ -405,7 +405,7 @@ func (s *Spec) splitActions(n Node, env *Env, name, op, mod string, c *Ctx, out 
 		return
 	case *nDef:
 		if x.d.builtin == nil && x.d.Level() >= LAction {
-			s.splitActions(x.d.Body(), &Env{}, x.d.Name, x.d.Name, x.d.Module, c, out)
+			s.splitActions(x.d.Body(), emptyEnv, x.d.Name, x.d.Name, x.d.Module, c, out)
 			return
 		}
 	case *nCall:

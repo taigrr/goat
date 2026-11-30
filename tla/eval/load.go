@@ -740,7 +740,7 @@ func (s *Spec) bindConfig() {
 		s.Assumes[i].Node = Resolve(s.Assumes[i].Node)
 	}
 	cc := &Ctx{S: s}
-	s.splitActions(s.Next, &Env{}, "Next", "Next", s.Name, cc, &s.Actions)
+	s.splitActions(s.Next, emptyEnv, "Next", "Next", s.Name, cc, &s.Actions)
 	if d, ok := s.Next.(*nDef); ok {
 		for _, a := range s.Actions {
 			if a.Name == "Next" {
@@ -831,17 +831,17 @@ func (s *Spec) splitSpec(n Node) {
 
 // Eval evaluates a state-level node in state st (for invariants and the like).
 func (s *Spec) Eval(n Node, w *Worker, st []value.Value) value.Value {
-	return eval(n, &Env{}, &Ctx{Cur: st, S: s, W: w})
+	return eval(n, emptyEnv, &Ctx{Cur: st, S: s, W: w})
 }
 
 // EvalAction evaluates an action-level node on a step.
 func (s *Spec) EvalAction(n Node, w *Worker, st, next []value.Value) value.Value {
-	return eval(n, &Env{}, &Ctx{Cur: st, Next: next, S: s, W: w})
+	return eval(n, emptyEnv, &Ctx{Cur: st, Next: next, S: s, W: w})
 }
 
 // EvalConst evaluates a constant-level node.
 func (s *Spec) EvalConst(n Node) value.Value {
-	return eval(n, &Env{}, &Ctx{S: s})
+	return eval(n, emptyEnv, &Ctx{S: s})
 }
 
 // Span returns a node's source span.

@@ -25,21 +25,42 @@ type failure struct {
 
 type succ struct {
 	enc      []byte
-	ai       int32
 	fp       uint64
-	excluded bool     // an action constraint or constraint is false
-	known    bool     // the fingerprint was already seen when the worker expanded the state
-	consErr  *failure // a constraint could not be evaluated
-	consName string
+	ai       int32
+	excluded bool // an action constraint or constraint is false
+	known    bool // the fingerprint was already seen when the worker expanded the state
 	// invariant verdict, computed only for states not yet seen: -2 not computed, -1 holds,
 	// otherwise the index of the first invariant that is false.
-	inv     int
-	invErr  *failure
-	invName string
+	inv int16
 	// implied action verdict (the step): -1 holds, otherwise the index of the failing one
-	act     int
-	actErr  *failure
-	actName string
+	act int16
+	err *succErr
+}
+
+// succErr holds the evaluation errors of a successor (rare).
+type succErr struct {
+	consErr  *failure // a constraint could not be evaluated
+	consName string
+	invErr   *failure
+	invName  string
+	actErr   *failure
+	actName  string
+}
+
+var noErr = &succErr{}
+
+func (sc *succ) rare() *succErr {
+	if sc.err == nil {
+		return noErr
+	}
+	return sc.err
+}
+
+func (sc *succ) errs() *succErr {
+	if sc.err == nil {
+		sc.err = &succErr{}
+	}
+	return sc.err
 }
 
 type expansion struct {
@@ -167,7 +188,7 @@ func catch(f func()) (fl *failure) {
 func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 	c := p.c
 	s := c.s
-	exp = &expansion{}
+	exp = &expansion{succs: make([]succ, 0, 8)}
 	w.NoCopy = true
 	defer func() { w.NoCopy = false }()
 	vals := value.DecodeState(c.store.get(it.off, it.n), len(s.Vars))
@@ -180,79 +201,82 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 			panic(r)
 		}
 	}()
-	for ai, a := range s.Actions {
-		w.Level = int64(it.level)
-		fl := catch(func() {
-			s.Successors(w, a, vals, func(next []value.Value) bool {
-				defer func() { w.Level = int64(it.level) }()
-				sc := succ{ai: int32(ai), inv: -2, act: -1}
-				for _, pr := range s.ActionConstraints {
-					if !boolVal(s.EvalAction(pr.Node, w, vals, next)) {
-						sc.excluded = true
-						exp.succs = append(exp.succs, sc)
-						return true
-					}
-				}
-				w.Level = int64(it.level + 1)
-				for _, pr := range s.Constraints {
-					var ok bool
-					if f := catch(func() { ok = boolVal(s.Eval(pr.Node, w, next)) }); f != nil {
-						sc.consErr, sc.consName = f, pr.Name
-						exp.succs = append(exp.succs, sc)
-						panic(errHalt)
-					}
-					if !ok {
-						sc.excluded = true
-						exp.succs = append(exp.succs, sc)
-						return true
-					}
-				}
-				w.Scratch = value.EncodeState(w.Scratch[:0], next)
-				if s.View == nil && len(s.Perms) == 0 {
-					sc.fp = value.HashBytes(w.Scratch)
-				} else {
-					sc.fp = c.fpWith(w, next)
-				}
-				var known bool
-				if p.levels != nil {
-					known = !p.levels.claim(sc.fp, claimKey(it.level, it.pos, len(exp.succs)))
-				} else {
-					known = p.seen.has(sc.fp)
-				}
-				if known {
-					sc.known = true
-				} else {
-					sc.inv = -1
-					for k, pr := range c.invs {
-						var ok bool
-						if f := catch(func() { ok = predBool(s.Eval(pr.Node, w, next)) }); f != nil {
-							sc.invErr, sc.invName, sc.inv = f, pr.Name, k
-							break
-						}
-						if !ok {
-							sc.inv = k
-							break
-						}
-					}
-				}
-				for k, pr := range s.ImpliedActions {
-					var ok bool
-					if f := catch(func() { ok = boolVal(s.EvalAction(pr.Node, w, vals, next)) }); f != nil {
-						sc.actErr, sc.actName, sc.act = f, pr.Name, k
-						break
-					}
-					if !ok {
-						sc.act = k
-						break
-					}
-				}
-				if !sc.known || sc.act >= 0 {
-					sc.enc = append([]byte(nil), w.Scratch...)
-				}
+	var ai int
+	var act *eval.Action
+	cb := func(next []value.Value) bool {
+		defer func() { w.Level = int64(it.level) }()
+		sc := succ{ai: int32(ai), inv: -2, act: -1}
+		for _, pr := range s.ActionConstraints {
+			if !boolVal(s.EvalAction(pr.Node, w, vals, next)) {
+				sc.excluded = true
 				exp.succs = append(exp.succs, sc)
 				return true
-			})
-		})
+			}
+		}
+		w.Level = int64(it.level + 1)
+		for _, pr := range s.Constraints {
+			ok, f := safeEval(s, pr.Node, w, next, nil)
+			if f != nil {
+				sc.errs().consErr, sc.errs().consName = f, pr.Name
+				exp.succs = append(exp.succs, sc)
+				panic(errHalt)
+			}
+			if !ok {
+				sc.excluded = true
+				exp.succs = append(exp.succs, sc)
+				return true
+			}
+		}
+		w.Scratch = value.EncodeState(w.Scratch[:0], next)
+		if s.View == nil && len(s.Perms) == 0 {
+			sc.fp = value.HashBytes(w.Scratch)
+		} else {
+			sc.fp = c.fpWith(w, next)
+		}
+		var known bool
+		if p.levels != nil {
+			known = !p.levels.claim(sc.fp, claimKey(it.level, it.pos, len(exp.succs)))
+		} else {
+			known = p.seen.has(sc.fp)
+		}
+		if known {
+			sc.known = true
+		} else {
+			sc.inv = -1
+			for k, pr := range c.invs {
+				ok, f := safeEval(s, pr.Node, w, next, nil)
+				if f != nil {
+					sc.errs().invErr, sc.errs().invName, sc.inv = f, pr.Name, int16(k)
+					break
+				}
+				if !ok {
+					sc.inv = int16(k)
+					break
+				}
+			}
+		}
+		for k, pr := range s.ImpliedActions {
+			ok, f := safeEval(s, pr.Node, w, vals, next)
+			if f != nil {
+				sc.errs().actErr, sc.errs().actName, sc.act = f, pr.Name, int16(k)
+				break
+			}
+			if !ok {
+				sc.act = int16(k)
+				break
+			}
+		}
+		if !sc.known || sc.act >= 0 {
+			sc.enc = append([]byte(nil), w.Scratch...)
+		}
+		exp.succs = append(exp.succs, sc)
+		return true
+	}
+	run := func() { s.Successors(w, act, vals, cb) }
+	for ai, act = range s.Actions {
+		a := act
+		w.Level = int64(it.level)
+		fl := catch(run)
 		if fl != nil {
 			if fl.val == errHaltVal {
 				return exp
@@ -379,8 +403,8 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 		var newCount int32
 		for _, sc := range exp.succs {
 			c.gen++
-			if sc.consErr != nil {
-				c.stopFailure(sc.consErr, "pred-eval", "constraint "+sc.consName, c.trace(i))
+			if sc.rare().consErr != nil {
+				c.stopFailure(sc.rare().consErr, "pred-eval", "constraint "+sc.rare().consName, c.trace(i))
 			}
 			if sc.excluded {
 				continue
@@ -397,8 +421,8 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 			if int64(it.level+1) > c.depth {
 				c.depth = int64(it.level + 1)
 			}
-			if sc.invErr != nil {
-				c.stopFailure(sc.invErr, "pred-eval", "invariant "+sc.invName, c.trace(idx))
+			if sc.rare().invErr != nil {
+				c.stopFailure(sc.rare().invErr, "pred-eval", "invariant "+sc.rare().invName, c.trace(idx))
 			}
 			if sc.inv >= 0 {
 				c.stop(&Result{Status: StatusInvariant, Name: c.invs[sc.inv].Name, Trace: c.trace(idx)})
@@ -423,8 +447,8 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 }
 
 func (c *checker) replayAction(sc succ, from int32) {
-	if sc.actErr != nil {
-		c.stopFailure(sc.actErr, "pred-eval", "property "+sc.actName, c.trace(from))
+	if sc.rare().actErr != nil {
+		c.stopFailure(sc.rare().actErr, "pred-eval", "property "+sc.rare().actName, c.trace(from))
 	}
 	if sc.act >= 0 {
 		tr := append(c.trace(from), Step{Action: c.s.Actions[sc.ai], State: value.DecodeState(sc.enc, len(c.s.Vars))})
@@ -440,4 +464,32 @@ func (c *checker) expandHere(p *par, it qitem) *expansion {
 	value.SetFrozen(true)
 	p.evalMu.Unlock()
 	return exp
+}
+
+// safeEval evaluates a predicate on a state (next == nil) or a step, catching evaluation errors.
+func safeEval(s *eval.Spec, n eval.Node, w *eval.Worker, st, next []value.Value) (ok bool, fl *failure) {
+	defer func() {
+		if r := recover(); r != nil {
+			if r == value.ErrNewString {
+				panic(r)
+			}
+			switch r.(type) {
+			case *value.Error, *eval.AssertError, *eval.Incomplete:
+				fl = &failure{val: r}
+			default:
+				panic(r)
+			}
+		}
+	}()
+	var v value.Value
+	if next == nil {
+		v = s.Eval(n, w, st)
+	} else {
+		v = s.EvalAction(n, w, st, next)
+	}
+	b, isB := v.(value.Bool)
+	if !isB {
+		value.Fail("A predicate is not a boolean: %s", value.String(v))
+	}
+	return bool(b), nil
 }

@@ -331,20 +331,20 @@ func evalDef(d *Def, c *Ctx) value.Value {
 		if v := d.cache.Load(); v != nil {
 			return *v
 		}
-		v := eval(body, &Env{}, c)
+		v := eval(body, emptyEnv, c)
 		d.cache.Store(&v)
 		return v
 	}
-	return eval(body, &Env{}, c)
+	return eval(body, emptyEnv, c)
 }
 
 func argValue(a Node, env *Env, c *Ctx) value.Value {
 	if d, ok := a.(*nDef); ok && d.d.builtin == nil {
 		if fc, ok := d.d.Body().(*nFuncCons); ok && len(fc.bounds) == 1 && len(fc.bounds[0].names) == 1 && !fc.bounds[0].tuple {
 			// a function passed as an argument stays lazy: only the applied points are computed
-			dom := eval(fc.bounds[0].set, &Env{}, c)
+			dom := eval(fc.bounds[0].set, emptyEnv, c)
 			lf := &value.LazyFunc{Dom: dom}
-			lf.Fn = func(k value.Value) value.Value { return eval(fc.body, push(&Env{}, k), c) }
+			lf.Fn = func(k value.Value) value.Value { return eval(fc.body, push(emptyEnv, k), c) }
 			return lf
 		}
 	}
@@ -385,7 +385,7 @@ func recFunc(d *Def, c *Ctx) value.Value {
 	selfFrame := &Env{vals: make([]value.Value, 1)}
 	var v value.Value
 	if len(d.bounds) == 1 && len(d.bounds[0].names) == 1 && !d.bounds[0].tuple {
-		dom := eval(d.bounds[0].set, &Env{}, c)
+		dom := eval(d.bounds[0].set, emptyEnv, c)
 		lf := &value.LazyFunc{Dom: dom}
 		lf.Fn = func(k value.Value) value.Value { return eval(d.body, push(selfFrame, k), c) }
 		v = lf

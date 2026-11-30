@@ -10,6 +10,7 @@ CASES = [  # (name, dir, spec, cfg)
     ('constraints-ok', 'testdata/upstream/workers/constraints-ok', 'Base.tla', 'Base.cfg'),
     ('many-init', 'testdata/upstream/workers/many-init', 'Base.tla', 'Base.cfg'),
     ('DocQueue-Stuck', 'testdata/local/DocQueue-Stuck', 'DocQueue.tla', 'DocQueue.cfg'),
+    ('big-N90', 'bench/specs/big', 'Base.tla', 'Base.cfg'),
     ('issue15', 'testdata/upstream/regress/issue15-exists-over-filtered-function-set', 'Issue15.tla', 'Issue15.cfg'),
 ]
 

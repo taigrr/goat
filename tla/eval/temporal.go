@@ -55,7 +55,7 @@ func (b *ltlBuilder) and(neg bool, kids ...*LTL) *LTL {
 // Temporal converts a temporal formula to NNF (negated if neg).
 func (s *Spec) ToLTL(n Node, neg bool) *LTL {
 	b := &ltlBuilder{s: s}
-	return b.conv(n, &Env{}, neg)
+	return b.conv(n, emptyEnv, neg)
 }
 
 func (b *ltlBuilder) conv(n Node, env *Env, neg bool) *LTL {
@@ -67,7 +67,7 @@ func (b *ltlBuilder) conv(n Node, env *Env, neg bool) *LTL {
 	switch x := n.(type) {
 	case *nDef:
 		if x.d.builtin == nil {
-			return b.conv(x.d.Body(), &Env{}, neg)
+			return b.conv(x.d.Body(), emptyEnv, neg)
 		}
 	case *nCall:
 		vals := make([]value.Value, len(x.args))

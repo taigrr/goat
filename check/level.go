@@ -130,7 +130,7 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 		var fallback atomic.Bool
 		var next atomic.Int64
 		var wg sync.WaitGroup
-		const chunk = 16
+		const chunk = 32
 		work := func(fn func(w, i int)) {
 			next.Store(0)
 			for w := 0; w < p.workers; w++ {
@@ -169,7 +169,7 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 		work(func(_, i int) {
 			r := &results[i]
 			for k, sc := range r.exp.succs {
-				if sc.consErr != nil {
+				if sc.rare().consErr != nil {
 					r.ev = &event{succ: k}
 					return
 				}
@@ -183,12 +183,12 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 				}
 				if win {
 					r.winners = append(r.winners, k)
-					if sc.invErr != nil || sc.inv >= 0 {
+					if sc.rare().invErr != nil || sc.inv >= 0 {
 						r.ev = &event{succ: k}
 						return
 					}
 				}
-				if sc.actErr != nil || sc.act >= 0 {
+				if sc.rare().actErr != nil || sc.act >= 0 {
 					r.ev = &event{succ: k}
 					return
 				}
@@ -230,28 +230,30 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 				defer wg2.Done()
 				var local []byte
 				for {
-					i := int(nexti.Add(1)) - 1
-					if i >= last {
+					start := int(nexti.Add(64)) - 64
+					if start >= last {
 						return
 					}
-					r := &results[i]
-					par := frontier[i]
-					local = local[:0]
-					for _, k := range r.winners {
-						local = append(local, r.exp.succs[k].enc...)
-					}
-					var off0 int64
-					if len(local) > 0 {
-						off0 = c.store.addW(sw, local)
-					}
-					pos := int64(0)
-					for j, k := range r.winners {
-						sc := &r.exp.succs[k]
-						idx := base + offs[i] + int32(j)
-						off := off0 + pos
-						pos += int64(len(sc.enc))
-						c.states[idx] = stateRec{off: off, n: int32(len(sc.enc)), parent: par.idx, action: sc.ai, level: par.level + 1}
-						nextLevel[offs[i]+int32(j)] = qitem{idx: idx, pos: int64(offs[i] + int32(j)), level: par.level + 1, off: off, n: int32(len(sc.enc))}
+					for i := start; i < min(start+64, last); i++ {
+						r := &results[i]
+						par := frontier[i]
+						local = local[:0]
+						for _, k := range r.winners {
+							local = append(local, r.exp.succs[k].enc...)
+						}
+						var off0 int64
+						if len(local) > 0 {
+							off0 = c.store.addW(sw, local)
+						}
+						pos := int64(0)
+						for j, k := range r.winners {
+							sc := &r.exp.succs[k]
+							idx := base + offs[i] + int32(j)
+							off := off0 + pos
+							pos += int64(len(sc.enc))
+							c.states[idx] = stateRec{off: off, n: int32(len(sc.enc)), parent: par.idx, action: sc.ai, level: par.level + 1}
+							nextLevel[offs[i]+int32(j)] = qitem{idx: idx, pos: int64(offs[i] + int32(j)), level: par.level + 1, off: off, n: int32(len(sc.enc))}
+						}
 					}
 				}
 			}(writers[w])
@@ -309,8 +311,8 @@ func (c *checker) levelEvent(r *parentResult, frontier []qitem, i int, firstNew 
 		var newCount int32
 		for k, sc := range r.exp.succs {
 			c.gen++
-			if sc.consErr != nil {
-				c.stopFailure(sc.consErr, "pred-eval", "constraint "+sc.consName, c.trace(par.idx))
+			if sc.rare().consErr != nil {
+				c.stopFailure(sc.rare().consErr, "pred-eval", "constraint "+sc.rare().consName, c.trace(par.idx))
 			}
 			if sc.excluded {
 				continue
@@ -323,8 +325,8 @@ func (c *checker) levelEvent(r *parentResult, frontier []qitem, i int, firstNew 
 				if int64(par.level+1) > c.depth {
 					c.depth = int64(par.level + 1)
 				}
-				if sc.invErr != nil {
-					c.stopFailure(sc.invErr, "pred-eval", "invariant "+sc.invName, c.trace(idx))
+				if sc.rare().invErr != nil {
+					c.stopFailure(sc.rare().invErr, "pred-eval", "invariant "+sc.rare().invName, c.trace(idx))
 				}
 				if sc.inv >= 0 {
 					c.stop(&Result{Status: StatusInvariant, Name: c.invs[sc.inv].Name, Trace: c.trace(idx)})
