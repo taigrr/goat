@@ -131,6 +131,15 @@ func (g *gen) run(n Node, env *Env, k func()) {
 	case *nLabel:
 		g.run(x.x, env, k)
 		return
+	case *nImplies:
+		if x.b.level() >= LAction || g.init {
+			if !evalBool(x.a, env, g.c) {
+				k()
+				return
+			}
+			g.run(x.b, env, k)
+			return
+		}
 	case *nEq:
 		if !x.neg {
 			if idx, ok := g.targetVar(x.a); ok && g.target[idx] == nil {

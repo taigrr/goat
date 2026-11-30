@@ -31,6 +31,8 @@ type Options struct {
 	NoDeadlock bool
 	// Progress, if set, is called periodically with the statistics so far.
 	Progress func(Stats)
+	// OnInitDone, if set, is called when the initial states have been computed.
+	OnInitDone func(distinct int64)
 }
 
 // Stats are search statistics.
@@ -91,17 +93,63 @@ type checker struct {
 	w        *eval.Worker
 	initCnt  int64
 	initDone bool
+	invs     []eval.Pred
+}
+
+// checkActions checks the implied actions ([][A]_v properties) on a step.
+func (c *checker) checkActions(cur, next []value.Value, from int32, action int) {
+	for _, p := range c.s.ImpliedActions {
+		ok := func() (ok bool) {
+			defer func() {
+				if r := recover(); r != nil {
+					ve, isVE := r.(*value.Error)
+					if !isVE {
+						panic(r)
+					}
+					c.stop(&Result{Status: StatusError, Message: ve.Msg, ErrorKind: "pred-eval", Where: "property " + p.Name, Trace: c.trace(from)})
+				}
+			}()
+			return boolVal(c.s.EvalAction(p.Node, c.w, cur, next))
+		}()
+		if !ok {
+			tr := append(c.trace(from), Step{Action: c.s.Actions[action], State: next})
+			c.stop(&Result{Status: StatusActionProperty, Name: p.Name, Trace: tr})
+		}
+	}
 }
 
 func (c *checker) fp(st []value.Value) uint64 {
 	if c.s.View != nil {
 		return value.FP(c.s.Eval(c.s.View, c.w, st))
 	}
+	if len(c.s.Perms) > 0 {
+		st = c.canonical(st)
+	}
 	h := value.Seed
 	for _, v := range st {
 		h = value.Fingerprint(h, v)
 	}
 	return h
+}
+
+// canonical returns the smallest of the states symmetric to st.
+func (c *checker) canonical(st []value.Value) []value.Value {
+	best := st
+	for _, p := range c.s.Perms {
+		cand := make([]value.Value, len(st))
+		for i, v := range st {
+			cand[i] = value.Permute(v, p)
+		}
+		for i := range cand {
+			if d := value.Compare(cand[i], best[i]); d != 0 {
+				if d < 0 {
+					best = cand
+				}
+				break
+			}
+		}
+	}
+	return best
 }
 
 func (c *checker) stats() Stats {
@@ -178,6 +226,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		}
 	}()
 	deadlock := s.CheckDeadlock && !opts.NoDeadlock
+	c.invs = append(append([]eval.Pred(nil), s.Invariants...), s.ImpliedInvariants...)
 
 	// initial states
 	c.w.Level = 1
@@ -195,6 +244,11 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		}()
 		s.InitStates(c.w, func(st []value.Value) bool {
 			c.gen++
+			for _, p := range s.Constraints {
+				if !c.holds(p, st, func() []Step { return nil }, "constraint") {
+					return true
+				}
+			}
 			f := c.fp(st)
 			if _, dup := c.seen[f]; dup {
 				return true
@@ -203,13 +257,8 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 			c.seen[f] = idx
 			c.states = append(c.states, stateRec{vals: st, parent: -1, action: -1, level: 1})
 			c.depth = 1
-			for _, p := range s.Constraints {
-				if !c.holds(p, st, func() []Step { return c.trace(idx) }, "constraint") {
-					return true
-				}
-			}
 			c.queue = append(c.queue, idx)
-			for _, p := range s.Invariants {
+			for _, p := range c.invs {
 				if !c.holds(p, st, func() []Step { return c.trace(idx) }, "invariant") {
 					c.stop(&Result{Status: StatusInvariantInit, Name: p.Name, Trace: c.trace(idx)})
 				}
@@ -219,6 +268,9 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 	}()
 	c.initCnt = int64(len(c.states))
 	c.initDone = true
+	if opts.OnInitDone != nil {
+		opts.OnInitDone(c.initCnt)
+	}
 
 	for c.qhead < len(c.queue) {
 		if ctx.Err() != nil {
@@ -246,6 +298,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 					}
 				}()
 				s.Successors(c.w, a, cur.vals, func(next []value.Value) bool {
+					defer func() { c.w.Level = int64(cur.level) }()
 					c.gen++
 					succ++
 					for _, p := range s.ActionConstraints {
@@ -253,8 +306,15 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 							return true
 						}
 					}
+					c.w.Level = int64(cur.level + 1)
+					for _, p := range s.Constraints {
+						if !c.holds(p, next, func() []Step { return c.trace(i) }, "constraint") {
+							return true
+						}
+					}
 					f := c.fp(next)
 					if _, dup := c.seen[f]; dup {
+						c.checkActions(cur.vals, next, i, ai)
 						return true
 					}
 					idx := int32(len(c.states))
@@ -265,16 +325,12 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 						c.depth = int64(cur.level + 1)
 					}
 					tr := func() []Step { return c.trace(idx) }
-					for _, p := range s.Invariants {
+					for _, p := range c.invs {
 						if !c.holds(p, next, tr, "invariant") {
 							c.stop(&Result{Status: StatusInvariant, Name: p.Name, Trace: c.trace(idx)})
 						}
 					}
-					for _, p := range s.Constraints {
-						if !c.holds(p, next, tr, "constraint") {
-							return true
-						}
-					}
+					c.checkActions(cur.vals, next, i, ai)
 					c.queue = append(c.queue, idx)
 					return true
 				})

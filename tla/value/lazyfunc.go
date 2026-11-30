@@ -50,3 +50,53 @@ func Strict(v Value) Value {
 	}
 	return v
 }
+
+// Permute replaces model values in v according to perm (for symmetry reduction).
+func Permute(v Value, perm map[Model]Model) Value {
+	switch x := v.(type) {
+	case Model:
+		if p, ok := perm[x]; ok {
+			return p
+		}
+		return x
+	case Bool, Int, Str:
+		return v
+	case *Tuple:
+		out := make([]Value, len(x.Elems))
+		for i, e := range x.Elems {
+			out[i] = Permute(e, perm)
+		}
+		return &Tuple{Elems: out}
+	case *Record:
+		out := make([]Value, len(x.Vals))
+		for i, e := range x.Vals {
+			out[i] = Permute(e, perm)
+		}
+		return &Record{Names: x.Names, Vals: out}
+	case *Func:
+		keys := make([]Value, len(x.Keys))
+		vals := make([]Value, len(x.Vals))
+		for i := range x.Keys {
+			keys[i] = Permute(x.Keys[i], perm)
+			vals[i] = Permute(x.Vals[i], perm)
+		}
+		return MakeFuncUnsorted(keys, vals)
+	case *LazyFunc:
+		return Permute(x.Force(), perm)
+	}
+	if IsSet(v) {
+		if _, ok := v.(*Interval); ok {
+			return v
+		}
+		if _, ok := v.(*NamedSet); ok {
+			return v
+		}
+		es := Enumerate(v).Elems
+		out := make([]Value, len(es))
+		for i, e := range es {
+			out[i] = Permute(e, perm)
+		}
+		return NewSet(out)
+	}
+	return v
+}

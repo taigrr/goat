@@ -270,7 +270,7 @@ func init() {
 		"Print": {arity: 2, level: LConst, fn: func(c *Ctx, env *Env, args []Node) value.Value {
 			out := eval(args[0], env, c)
 			v := eval(args[1], env, c)
-			c.S.print(value.String(out))
+			c.S.print(value.String(out) + "  " + value.String(v))
 			return v
 		}},
 		"PrintT": {arity: 1, fn: func(c *Ctx, env *Env, args []Node) value.Value {

@@ -39,6 +39,28 @@ func plural(n int64, one, many string) string {
 	return many
 }
 
+// aliasText renders a state through the ALIAS expression, evaluated on the step to the next state.
+func aliasText(s *eval.Spec, st, next []value.Value) (txt string) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(*value.Error); !ok {
+				panic(r)
+			}
+			txt = StateText(s, st)
+		}
+	}()
+	v := s.EvalAction(s.Alias, &eval.Worker{}, st, next)
+	r, ok := v.(*value.Record)
+	if !ok {
+		return StateText(s, st)
+	}
+	var sb strings.Builder
+	for i, n := range r.Names {
+		sb.WriteString("/\\ " + n.Text() + " = " + value.String(r.Vals[i]) + "\n")
+	}
+	return sb.String()
+}
+
 // Behavior writes the states of a trace, "State n: <action>" each followed by a blank line.
 func Behavior(w io.Writer, s *eval.Spec, tr []check.Step) {
 	for i, st := range tr {
@@ -46,7 +68,17 @@ func Behavior(w io.Writer, s *eval.Spec, tr []check.Step) {
 		if st.Action != nil {
 			label = st.Action.Location()
 		}
-		fmt.Fprintf(w, "State %d: <%s>\n%s\n", i+1, label, StateText(s, st.State))
+		text := ""
+		if s.Alias != nil {
+			next := st.State
+			if i+1 < len(tr) {
+				next = tr[i+1].State
+			}
+			text = aliasText(s, st.State, next)
+		} else {
+			text = StateText(s, st.State)
+		}
+		fmt.Fprintf(w, "State %d: <%s>\n%s\n", i+1, label, text)
 	}
 }
 
@@ -91,11 +123,7 @@ func CollisionProbability(r *check.Result) string {
 
 // Text writes the result part of TLC's output (after "Computing initial states...").
 func Text(w io.Writer, s *eval.Spec, r *check.Result) {
-	initLine := func() {
-		if r.InitDone {
-			fmt.Fprintf(w, "Finished computing initial states: %d distinct %s generated at %s.\n", r.InitStates, plural(r.InitStates, "state", "states"), Now())
-		}
-	}
+	initLine := func() {}
 	switch r.Status {
 	case check.StatusOK:
 		initLine()
@@ -107,6 +135,11 @@ func Text(w io.Writer, s *eval.Spec, r *check.Result) {
 		fmt.Fprintf(w, "The average outdegree of the complete state graph is %d (minimum is %d, the maximum %d and the 95th percentile is %d).\n", r.OutAvg, r.OutMin, r.OutMax, r.OutP95)
 	case check.StatusInvariantInit:
 		fmt.Fprintf(w, "Error: Invariant %s is violated by the initial state:\n%s\n", r.Name, StateText(s, r.Trace[len(r.Trace)-1].State))
+	case check.StatusActionProperty:
+		fmt.Fprintf(w, "Error: Action property %s is violated.\n", r.Name)
+		fmt.Fprintln(w, "Error: The behavior up to this point is:")
+		Behavior(w, s, r.Trace)
+		Stats(w, r)
 	case check.StatusInvariant:
 		initLine()
 		fmt.Fprintf(w, "Error: Invariant %s is violated.\n", r.Name)
@@ -147,6 +180,11 @@ func Text(w io.Writer, s *eval.Spec, r *check.Result) {
 	default:
 		fmt.Fprintf(w, "Error: %s\n", r.Message)
 	}
+}
+
+// InitLine is the line printed when the initial states have been computed.
+func InitLine(n int64) string {
+	return fmt.Sprintf("Finished computing initial states: %d distinct %s generated at %s.", n, plural(n, "state", "states"), Now())
 }
 
 // JSONResult is everystate's -json result object.

@@ -43,6 +43,11 @@ type Spec struct {
 	Constraints       []Pred
 	ActionConstraints []Pred
 	Properties        []Pred
+	ImpliedInvariants []Pred
+	ImpliedActions    []Pred
+	Temporal          []Pred
+	InitPredicates    []Pred
+	Perms             []map[value.Model]value.Model
 	Fairness          []Node
 	Assumes           []AssumeInfo
 
@@ -473,7 +478,7 @@ func (s *Spec) addUnit(scope *modScope, mod *ast.Module, u ast.Unit, tr *symTrac
 		if x.Name != "" {
 			track(x.Name, -1)
 		}
-		if !instance {
+		if !instance && x.Kind != "AXIOM" {
 			s.Assumes = append(s.Assumes, AssumeInfo{Node: lazyNode(scope, x.Expr), Span: x.Expr.GetSpan(), Mod: mod.Name})
 		}
 	case *ast.Theorem:
@@ -700,6 +705,7 @@ func (s *Spec) bindConfig() {
 	for _, n := range c.Properties {
 		d := def("property", n)
 		s.Properties = append(s.Properties, Pred{Name: n, Node: ref(d), Def: d})
+		s.classifyProperty(n, ref(d))
 	}
 	if c.View != "" {
 		s.View = ref(def("view", c.View))
@@ -709,6 +715,21 @@ func (s *Spec) bindConfig() {
 	}
 	if c.Symmetry != "" {
 		s.Symmetry = ref(def("symmetry", c.Symmetry))
+		pv := s.EvalConst(s.Symmetry)
+		for _, f := range value.Enumerate(pv).Elems {
+			keys, vals := value.FcnParts(f)
+			perm := map[value.Model]value.Model{}
+			for i, k := range keys {
+				km, ok1 := k.(value.Model)
+				vm, ok2 := vals[i].(value.Model)
+				if ok1 && ok2 && km != vm {
+					perm[km] = vm
+				}
+			}
+			if len(perm) > 0 {
+				s.Perms = append(s.Perms, perm)
+			}
+		}
 	}
 	for i := range s.Assumes {
 		s.Assumes[i].Node = Resolve(s.Assumes[i].Node)
@@ -722,6 +743,45 @@ func (s *Spec) bindConfig() {
 			}
 		}
 	}
+}
+
+// classifyProperty sorts the parts of a property into implied invariants ([]P), implied actions
+// ([][A]_v) and temporal formulas.
+func (s *Spec) classifyProperty(name string, n Node) {
+	switch x := n.(type) {
+	case *nDef:
+		if x.d.builtin == nil && x.d.Level() >= LTemporal {
+			s.classifyProperty(name, x.d.Body())
+			return
+		}
+	case *nAnd:
+		if x.level() >= LTemporal {
+			for _, it := range x.items {
+				s.classifyProperty(name, it)
+			}
+			return
+		}
+	case *nLabel:
+		s.classifyProperty(name, x.x)
+		return
+	case *nTemporal:
+		if x.op == "[]" {
+			arg := x.args[0]
+			if arg.level() <= LState {
+				s.ImpliedInvariants = append(s.ImpliedInvariants, Pred{Name: name, Node: arg})
+				return
+			}
+			if as, ok := arg.(*nActionSub); ok && as.box {
+				s.ImpliedActions = append(s.ImpliedActions, Pred{Name: name, Node: arg})
+				return
+			}
+		}
+	}
+	if n.level() <= LState {
+		s.InitPredicates = append(s.InitPredicates, Pred{Name: name, Node: n})
+		return
+	}
+	s.Temporal = append(s.Temporal, Pred{Name: name, Node: n})
 }
 
 // splitSpec finds Init, Next and fairness in a temporal specification.

@@ -211,7 +211,11 @@ func check1(o options, out *bufio.Writer) int {
 	if text {
 		fmt.Fprintln(out, "Computing initial states...")
 	}
-	res, err := check.Check(context.Background(), s, check.Options{Workers: o.workers, NoDeadlock: o.noDeadlock})
+	opts := check.Options{Workers: o.workers, NoDeadlock: o.noDeadlock}
+	if text {
+		opts.OnInitDone = func(n int64) { fmt.Fprintln(out, trace.InitLine(n)) }
+	}
+	res, err := check.Check(context.Background(), s, opts)
 	if err != nil {
 		fmt.Fprintf(out, "Error: %v\n", err)
 		return exitError
