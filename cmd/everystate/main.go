@@ -208,12 +208,16 @@ func check1(o options, out *bufio.Writer) int {
 		}
 		return exitAssumption
 	}
-	if text {
-		fmt.Fprintln(out, "Computing initial states...")
+	computing := false
+	printComputing := func() {
+		if text && !computing {
+			computing = true
+			fmt.Fprintln(out, "Computing initial states...")
+		}
 	}
 	opts := check.Options{Workers: o.workers, NoDeadlock: o.noDeadlock}
 	if text {
-		opts.OnInitDone = func(n int64) { fmt.Fprintln(out, trace.InitLine(n)) }
+		opts.OnInitDone = func(n int64) { printComputing(); fmt.Fprintln(out, trace.InitLine(n)) }
 	}
 	res, err := check.Check(context.Background(), s, opts)
 	if err != nil {
@@ -224,6 +228,7 @@ func check1(o options, out *bufio.Writer) int {
 		out.Write(trace.JSON(s, res))
 		out.WriteByte('\n')
 	} else {
+		printComputing()
 		trace.Text(out, s, res)
 		finish()
 	}

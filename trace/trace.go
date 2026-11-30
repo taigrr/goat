@@ -23,11 +23,11 @@ func Now() string { return time.Now().Format("2006-01-02 15:04:05") }
 func StateText(s *eval.Spec, st []value.Value) string {
 	var sb strings.Builder
 	if len(s.Vars) == 1 {
-		sb.WriteString(s.Vars[0] + " = " + value.String(st[0]) + "\n")
+		sb.WriteString(s.Vars[0] + " = " + value.Pretty(st[0], 80) + "\n")
 		return sb.String()
 	}
 	for _, i := range s.VarOrder {
-		sb.WriteString("/\\ " + s.Vars[i] + " = " + value.String(st[i]) + "\n")
+		sb.WriteString("/\\ " + s.Vars[i] + " = " + value.Pretty(st[i], 80) + "\n")
 	}
 	return sb.String()
 }
@@ -43,10 +43,11 @@ func plural(n int64, one, many string) string {
 func aliasText(s *eval.Spec, st, next []value.Value) (txt string) {
 	defer func() {
 		if r := recover(); r != nil {
-			if _, ok := r.(*value.Error); !ok {
+			ve, ok := r.(*value.Error)
+			if !ok {
 				panic(r)
 			}
-			txt = StateText(s, st)
+			txt = StateText(s, st) + "/\\ _ALIASEvalError = " + value.QuoteString(ve.Msg) + "\n"
 		}
 	}()
 	v := s.EvalAction(s.Alias, &eval.Worker{}, st, next)
@@ -55,8 +56,16 @@ func aliasText(s *eval.Spec, st, next []value.Value) (txt string) {
 		return StateText(s, st)
 	}
 	var sb strings.Builder
-	for i, n := range r.Names {
-		sb.WriteString("/\\ " + n.Text() + " = " + value.String(r.Vals[i]) + "\n")
+	order := s.AliasFields()
+	if len(order) != len(r.Names) {
+		order = nil
+		for _, n := range r.Names {
+			order = append(order, n.Text())
+		}
+	}
+	for _, name := range order {
+		fv, _ := value.Apply(r, value.Intern(name))
+		sb.WriteString("/\\ " + name + " = " + value.Pretty(fv, 80) + "\n")
 	}
 	return sb.String()
 }

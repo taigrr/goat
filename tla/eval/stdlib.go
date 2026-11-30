@@ -436,8 +436,14 @@ func coreOpTable() map[string]builtinFn {
 		"UNION": func(c *Ctx, env *Env, args []Node) value.Value {
 			s := argSet(eval(args[0], env, c), 0, "UNION")
 			var all []value.Value
-			for _, e := range value.Enumerate(s).Elems {
-				all = append(all, value.Enumerate(argSet(e, 0, "UNION")).Elems...)
+			members := value.Enumerate(s).Elems
+			for _, e := range members {
+				if !isEnumerable(argSet(e, 0, "UNION")) || isBig(e) {
+					return &value.UnionSet{Sets: members}
+				}
+			}
+			for _, e := range members {
+				all = append(all, value.Enumerate(e).Elems...)
 			}
 			return value.NewSet(all)
 		},
@@ -485,15 +491,48 @@ func coreBinary(op string) builtinFn {
 }
 
 func isEnumerable(v value.Value) bool {
-	switch v.(type) {
+	switch x := v.(type) {
 	case *value.NamedSet, *value.SeqSet:
 		return false
+	case *value.FuncSet:
+		return isEnumerable(x.Dom) && isEnumerable(x.Rng)
+	case *value.Subset:
+		return isEnumerable(x.Base)
+	case *value.Product:
+		for _, e := range x.Sets {
+			if !isEnumerable(e) {
+				return false
+			}
+		}
+	case *value.RecordSet:
+		for _, e := range x.Sets {
+			if !isEnumerable(e) {
+				return false
+			}
+		}
+	case *value.UnionSet:
+		for _, e := range x.Sets {
+			if !isEnumerable(e) {
+				return false
+			}
+		}
 	}
 	return true
 }
 
+// isBig reports whether a lazily represented set is too large to enumerate casually.
+func isBig(v value.Value) bool {
+	switch x := v.(type) {
+	case *value.Subset:
+		return value.Cardinality(x.Base) > 16
+	case *value.UnionSet:
+		return true
+	}
+	return false
+}
+
 func union(a, b value.Value) value.Value {
-	if !isEnumerable(a) || !isEnumerable(b) {
+	if !isEnumerable(a) || !isEnumerable(b) || isBig(a) || isBig(b) {
 		return &value.UnionSet{Sets: []value.Value{a, b}}
 	}
 	ea, eb := value.Enumerate(a).Elems, value.Enumerate(b).Elems

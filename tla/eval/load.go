@@ -844,3 +844,25 @@ func Span(n Node) ast.Span { return n.span() }
 
 // Level returns a node's level.
 func Level(n Node) int { return n.level() }
+
+// AliasFields returns the field names of the ALIAS record in the order written, if the alias is
+// a record constructor.
+func (s *Spec) AliasFields() []string {
+	n := s.Alias
+	for {
+		d, ok := n.(*nDef)
+		if !ok || d.d.builtin != nil {
+			break
+		}
+		n = d.d.Body()
+	}
+	r, ok := n.(*nRecord)
+	if !ok {
+		return nil
+	}
+	out := make([]string, len(r.names))
+	for i, nm := range r.names {
+		out[i] = nm.Text()
+	}
+	return out
+}

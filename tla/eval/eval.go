@@ -344,6 +344,15 @@ func evalDef(d *Def, c *Ctx) value.Value {
 }
 
 func argValue(a Node, env *Env, c *Ctx) value.Value {
+	if d, ok := a.(*nDef); ok && d.d.builtin == nil {
+		if fc, ok := d.d.Body().(*nFuncCons); ok && len(fc.bounds) == 1 && len(fc.bounds[0].names) == 1 && !fc.bounds[0].tuple {
+			// a function passed as an argument stays lazy: only the applied points are computed
+			dom := eval(fc.bounds[0].set, &Env{}, c)
+			lf := &value.LazyFunc{Dom: dom}
+			lf.Fn = func(k value.Value) value.Value { return eval(fc.body, push(&Env{}, k), c) }
+			return lf
+		}
+	}
 	switch a.(type) {
 	case *nLit, *nLocal, *nOpRef, *nLambda:
 		return eval(a, env, c)

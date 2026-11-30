@@ -148,6 +148,7 @@ type frame struct {
 type compScope struct {
 	mod    *modScope
 	frames []frame
+	insts  map[string]*modScope
 }
 
 // CompileError is a semantic error found while compiling.
@@ -678,6 +679,12 @@ func (cs *compScope) let(x *ast.Let) Node {
 			kinds = append(kinds, slotLet)
 		case *ast.Recursive:
 			continue
+		case *ast.Instance:
+			if cs.insts == nil {
+				cs.insts = map[string]*modScope{}
+			}
+			cs.insts[d.Name] = cs.mod.spec.instantiate(cs.mod, d)
+			continue
 		default:
 			cfail(x.Span, "unsupported LET definition %T", u)
 		}
@@ -731,6 +738,11 @@ func (cs *compScope) qualified(q *ast.Qualified) Node {
 	scope := cs.mod
 	for i, el := range q.Path {
 		s := scope.lookup(el.Name)
+		if i == 0 {
+			if in, ok := cs.insts[el.Name]; ok {
+				s = &sym{kind: symInstance, name: el.Name, inst: in}
+			}
+		}
 		if s == nil {
 			cfail(q.Span, "Unknown operator: `%s'.", el.Name)
 		}
