@@ -699,9 +699,13 @@ func (cs *compScope) let(x *ast.Let) Node {
 				}
 			}
 			ld.body = &nLit{base{d.Span, LState}, nil} // placeholder level for recursion
-			cs.frames = append(cs.frames, frame{names: pn, kinds: pk})
+			if len(pn) > 0 {
+				cs.frames = append(cs.frames, frame{names: pn, kinds: pk})
+			}
 			ld.body = cs.expr(d.Body)
-			cs.pop()
+			if len(pn) > 0 {
+				cs.pop()
+			}
 			lvl = max(lvl, ld.body.level())
 			i++
 		case *ast.FuncDef:

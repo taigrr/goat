@@ -256,11 +256,11 @@ func exitCode(r *check.Result) int {
 	switch r.Status {
 	case check.StatusOK:
 		return exitOK
-	case check.StatusInvariant, check.StatusInvariantInit, check.StatusActionProperty:
+	case check.StatusInvariant, check.StatusInvariantInit:
 		return exitSafety
 	case check.StatusDeadlock:
 		return exitDeadlock
-	case check.StatusLiveness:
+	case check.StatusLiveness, check.StatusActionProperty:
 		return exitLiveness
 	case check.StatusIncomplete:
 		return exitIncomplete
