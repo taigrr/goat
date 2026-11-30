@@ -20,6 +20,7 @@ const (
 type Node interface {
 	span() ast.Span
 	level() int
+	eval(env *Env, c *Ctx) value.Value
 }
 
 type base struct {

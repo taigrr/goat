@@ -36,282 +36,7 @@ func evalBool(n Node, env *Env, c *Ctx) bool {
 	return bool(b)
 }
 
-func eval(n Node, env *Env, c *Ctx) value.Value {
-	switch x := n.(type) {
-	case *nLit:
-		return x.v
-	case *nVar:
-		v := c.Cur[x.idx]
-		if v == nil {
-			value.Fail("In evaluation, the identifier %s is either undefined or not an operator.", x.name)
-		}
-		return v
-	case *nPrime:
-		if v, ok := x.x.(*nVar); ok {
-			if c.Next == nil {
-				value.Fail("In evaluation, the identifier %s' is either undefined or not an operator.", v.name)
-			}
-			r := c.Next[v.idx]
-			if r == nil {
-				value.Fail("In evaluation, the identifier %s' is either undefined or not an operator.", v.name)
-			}
-			return r
-		}
-		if c.Next == nil {
-			value.Fail("Attempted to evaluate a primed expression in a state context.")
-		}
-		return eval(x.x, env, c.primed())
-	case *nLocal:
-		v := env.at(x.up, x.idx)
-		if t, ok := v.(*thunk); ok {
-			return t.force(c)
-		}
-		return v
-	case *nLetRef:
-		v := env.at(x.up, x.idx)
-		if t, ok := v.(*thunk); ok {
-			return t.force(c)
-		}
-		return v
-	case *nDef:
-		return evalDef(x.d, c)
-	case *nCall:
-		return callDef(x.d, x.args, env, c)
-	case *nCallLocal:
-		op := env.at(x.up, x.idx)
-		if t, ok := op.(*thunk); ok {
-			op = t.force(c)
-		}
-		ov, ok := op.(*value.OpVal)
-		if !ok {
-			value.Fail("%s is not an operator", x.name)
-		}
-		args := make([]value.Value, len(x.args))
-		for i, a := range x.args {
-			args[i] = eval(a, env, c)
-		}
-		return ov.Call(c, args)
-	case *nBuiltin:
-		return x.fn(c, env, x.args)
-	case *nIf:
-		if evalBool(x.c, env, c) {
-			return eval(x.a, env, c)
-		}
-		return eval(x.b, env, c)
-	case *nCase:
-		for i, g := range x.guards {
-			if evalBool(g, env, c) {
-				return eval(x.bodies[i], env, c)
-			}
-		}
-		if x.other != nil {
-			return eval(x.other, env, c)
-		}
-		value.Fail("Attempted to evaluate a CASE with no conditions true.")
-	case *nLet:
-		return eval(x.body, letFrame(x, env), c)
-	case *nQuant:
-		result := !x.exists
-		forBindings(x.bounds, env, c, func(e *Env) bool {
-			b := evalBool(x.body, e, c)
-			if b == x.exists {
-				result = x.exists
-				return false
-			}
-			return true
-		})
-		return value.Bool(result)
-	case *nChoose:
-		if x.bound.set == nil {
-			value.Fail("Attempted to compute the value of an expression of form\nCHOOSE x : P, but TLC does not support unbounded CHOOSE.")
-		}
-		var found value.Value
-		forBindings([]cBound{x.bound}, env, c, func(e *Env) bool {
-			if evalBool(x.body, e, c) {
-				found = boundValue(x.bound, e)
-				return false
-			}
-			return true
-		})
-		if found == nil {
-			value.Fail("Attempted to compute the value of an expression of form\nCHOOSE x \\in S: P, but no element of S satisfied P.")
-		}
-		return found
-	case *nSetEnum:
-		elems := make([]value.Value, len(x.elems))
-		for i, e := range x.elems {
-			elems[i] = eval(e, env, c)
-		}
-		return value.NewSet(elems)
-	case *nSetFilter:
-		if x.bound.set != nil {
-			if base := eval(x.bound.set, env, c); !isEnumerable(base) {
-				// a filter of an infinite set: only membership can be decided
-				pred, b := x.pred, x.bound
-				return &value.LazySet{
-					Member: func(v value.Value) bool {
-						if !value.Member(v, base) {
-							return false
-						}
-						var vals []value.Value
-						if b.tuple {
-							t, ok := v.(*value.Tuple)
-							if !ok || len(t.Elems) != len(b.names) {
-								return false
-							}
-							vals = t.Elems
-						} else {
-							vals = []value.Value{v}
-						}
-						return evalBool(pred, push(env, vals...), c)
-					},
-					Print: func() string { return "{x \\in " + value.String(base) + " : ...}" },
-				}
-			}
-		}
-		var out []value.Value
-		forBindings([]cBound{x.bound}, env, c, func(e *Env) bool {
-			if evalBool(x.pred, e, c) {
-				out = append(out, boundValue(x.bound, e))
-			}
-			return true
-		})
-		return &value.Set{Elems: out}
-	case *nSetMap:
-		var out []value.Value
-		forBindings(x.bounds, env, c, func(e *Env) bool {
-			out = append(out, eval(x.elem, e, c))
-			return true
-		})
-		return value.NewSet(out)
-	case *nFuncCons:
-		return funcCons(x.bounds, x.body, env, c)
-	case *nFuncSet:
-		return &value.FuncSet{Dom: eval(x.dom, env, c), Rng: eval(x.rng, env, c)}
-	case *nRecord:
-		vals := make([]value.Value, len(x.vals))
-		for i, v := range x.vals {
-			vals[i] = eval(v, env, c)
-		}
-		return value.MakeRecord(x.names, vals)
-	case *nRecordSet:
-		sets := make([]value.Value, len(x.sets))
-		for i, v := range x.sets {
-			sets[i] = eval(v, env, c)
-		}
-		r := value.MakeRecord(x.names, sets)
-		return &value.RecordSet{Names: r.Names, Sets: r.Vals}
-	case *nExcept:
-		f := value.Strict(eval(x.fn, env, c))
-		for i, path := range x.paths {
-			f = exceptUpdate(f, path, func(old value.Value) value.Value {
-				return eval(x.vals[i], push(env, old), c)
-			}, env, c)
-		}
-		return f
-	case *nFuncApp:
-		f := eval(x.fn, env, c)
-		var arg value.Value
-		if len(x.args) == 1 {
-			arg = eval(x.args[0], env, c)
-		} else {
-			t := make([]value.Value, len(x.args))
-			for i, a := range x.args {
-				t[i] = eval(a, env, c)
-			}
-			arg = &value.Tuple{Elems: t}
-		}
-		return applyFcn(f, arg)
-	case *nDot:
-		r := eval(x.rec, env, c)
-		if !value.IsFcn(r) {
-			value.Fail("Attempted to apply the operator . to a non-record %s", value.String(r))
-		}
-		v, ok := value.Apply(r, x.field)
-		if !ok {
-			value.Fail("Attempted to access nonexistent field '%s' of record\n%s", x.field.Text(), value.String(r))
-		}
-		return v
-	case *nTuple:
-		elems := make([]value.Value, len(x.elems))
-		for i, e := range x.elems {
-			elems[i] = eval(e, env, c)
-		}
-		return &value.Tuple{Elems: elems}
-	case *nAnd:
-		for _, it := range x.items {
-			if !evalBool(it, env, c) {
-				return value.Bool(false)
-			}
-		}
-		return value.Bool(true)
-	case *nOr:
-		for _, it := range x.items {
-			if evalBool(it, env, c) {
-				return value.Bool(true)
-			}
-		}
-		return value.Bool(false)
-	case *nNot:
-		return value.Bool(!evalBool(x.x, env, c))
-	case *nImplies:
-		if !evalBool(x.a, env, c) {
-			return value.Bool(true)
-		}
-		return value.Bool(evalBool(x.b, env, c))
-	case *nEquiv:
-		return value.Bool(evalBool(x.a, env, c) == evalBool(x.b, env, c))
-	case *nEq:
-		eq := value.Equal(eval(x.a, env, c), eval(x.b, env, c))
-		return value.Bool(eq != x.neg)
-	case *nIn:
-		m := value.Member(eval(x.x, env, c), eval(x.s, env, c))
-		return value.Bool(m != x.neg)
-	case *nUnchanged:
-		if c.Next == nil {
-			value.Fail("UNCHANGED evaluated in a state context.")
-		}
-		a := eval(x.x, env, c)
-		b := eval(x.x, env, c.primed())
-		return value.Bool(value.Equal(a, b))
-	case *nEnabled:
-		return value.Bool(enabled(x.x, env, c))
-	case *nActionSub:
-		if c.Next == nil {
-			value.Fail("An action was evaluated in a state context.")
-		}
-		unch := value.Equal(eval(x.sub, env, c), eval(x.sub, env, c.primed()))
-		if x.box {
-			return value.Bool(unch || evalBool(x.action, env, c))
-		}
-		return value.Bool(!unch && evalBool(x.action, env, c))
-	case *nLambda:
-		return &value.OpVal{Name: "LAMBDA", Arity: len(x.params), Call: func(cc any, args []value.Value) value.Value {
-			return eval(x.body, push(env, args...), cc.(*Ctx))
-		}, Impl: &closure{body: x.body, env: env}}
-	case *nLabel:
-		return eval(x.x, env, c)
-	case *nOpRef:
-		return x.op(env)
-	case *nRecFunc:
-		return recFunc(x.d, c)
-	case *nLetFunc:
-		return letFunc(x, env, c)
-	case *nSelect:
-		return evalSelect(x, env, c)
-	case *nConst:
-		if v := x.cache.Load(); v != nil {
-			return *v
-		}
-		v := eval(x.x, env, c)
-		x.cache.Store(&v)
-		return v
-	case *nTemporal, *nFair:
-		value.Fail("TLC cannot evaluate the temporal formula here.")
-	}
-	value.Fail("internal error: cannot evaluate %T", n)
-	return nil
-}
+func eval(n Node, env *Env, c *Ctx) value.Value { return n.eval(env, c) }
 
 // closure is the body and environment of a LET operator or LAMBDA.
 type closure struct {
@@ -612,3 +337,368 @@ func replaceAt(f value.Value, key, nv value.Value) value.Value {
 	}
 	return f
 }
+
+func (x *nLit) eval(env *Env, c *Ctx) value.Value {
+	return x.v
+}
+
+func (x *nVar) eval(env *Env, c *Ctx) value.Value {
+	v := c.Cur[x.idx]
+	if v == nil {
+		value.Fail("In evaluation, the identifier %s is either undefined or not an operator.", x.name)
+	}
+	return v
+}
+
+func (x *nPrime) eval(env *Env, c *Ctx) value.Value {
+	if v, ok := x.x.(*nVar); ok {
+		if c.Next == nil {
+			value.Fail("In evaluation, the identifier %s' is either undefined or not an operator.", v.name)
+		}
+		r := c.Next[v.idx]
+		if r == nil {
+			value.Fail("In evaluation, the identifier %s' is either undefined or not an operator.", v.name)
+		}
+		return r
+	}
+	if c.Next == nil {
+		value.Fail("Attempted to evaluate a primed expression in a state context.")
+	}
+	return eval(x.x, env, c.primed())
+}
+
+func (x *nLocal) eval(env *Env, c *Ctx) value.Value {
+	v := env.at(x.up, x.idx)
+	if t, ok := v.(*thunk); ok {
+		return t.force(c)
+	}
+	return v
+}
+
+func (x *nLetRef) eval(env *Env, c *Ctx) value.Value {
+	v := env.at(x.up, x.idx)
+	if t, ok := v.(*thunk); ok {
+		return t.force(c)
+	}
+	return v
+}
+
+func (x *nDef) eval(env *Env, c *Ctx) value.Value {
+	return evalDef(x.d, c)
+}
+
+func (x *nCall) eval(env *Env, c *Ctx) value.Value {
+	return callDef(x.d, x.args, env, c)
+}
+
+func (x *nCallLocal) eval(env *Env, c *Ctx) value.Value {
+	op := env.at(x.up, x.idx)
+	if t, ok := op.(*thunk); ok {
+		op = t.force(c)
+	}
+	ov, ok := op.(*value.OpVal)
+	if !ok {
+		value.Fail("%s is not an operator", x.name)
+	}
+	args := make([]value.Value, len(x.args))
+	for i, a := range x.args {
+		args[i] = eval(a, env, c)
+	}
+	return ov.Call(c, args)
+}
+
+func (x *nBuiltin) eval(env *Env, c *Ctx) value.Value {
+	return x.fn(c, env, x.args)
+}
+
+func (x *nIf) eval(env *Env, c *Ctx) value.Value {
+	if evalBool(x.c, env, c) {
+		return eval(x.a, env, c)
+	}
+	return eval(x.b, env, c)
+}
+
+func (x *nCase) eval(env *Env, c *Ctx) value.Value {
+	for i, g := range x.guards {
+		if evalBool(g, env, c) {
+			return eval(x.bodies[i], env, c)
+		}
+	}
+	if x.other != nil {
+		return eval(x.other, env, c)
+	}
+	value.Fail("Attempted to evaluate a CASE with no conditions true.")
+	return nil
+}
+
+func (x *nLet) eval(env *Env, c *Ctx) value.Value {
+	return eval(x.body, letFrame(x, env), c)
+}
+
+func (x *nQuant) eval(env *Env, c *Ctx) value.Value {
+	result := !x.exists
+	forBindings(x.bounds, env, c, func(e *Env) bool {
+		b := evalBool(x.body, e, c)
+		if b == x.exists {
+			result = x.exists
+			return false
+		}
+		return true
+	})
+	return value.Bool(result)
+}
+
+func (x *nChoose) eval(env *Env, c *Ctx) value.Value {
+	if x.bound.set == nil {
+		value.Fail("Attempted to compute the value of an expression of form\nCHOOSE x : P, but TLC does not support unbounded CHOOSE.")
+	}
+	var found value.Value
+	forBindings([]cBound{x.bound}, env, c, func(e *Env) bool {
+		if evalBool(x.body, e, c) {
+			found = boundValue(x.bound, e)
+			return false
+		}
+		return true
+	})
+	if found == nil {
+		value.Fail("Attempted to compute the value of an expression of form\nCHOOSE x \\in S: P, but no element of S satisfied P.")
+	}
+	return found
+}
+
+func (x *nSetEnum) eval(env *Env, c *Ctx) value.Value {
+	elems := make([]value.Value, len(x.elems))
+	for i, e := range x.elems {
+		elems[i] = eval(e, env, c)
+	}
+	return value.NewSet(elems)
+}
+
+func (x *nSetFilter) eval(env *Env, c *Ctx) value.Value {
+	if x.bound.set != nil {
+		if base := eval(x.bound.set, env, c); !isEnumerable(base) {
+			// a filter of an infinite set: only membership can be decided
+			pred, b := x.pred, x.bound
+			return &value.LazySet{
+				Member: func(v value.Value) bool {
+					if !value.Member(v, base) {
+						return false
+					}
+					var vals []value.Value
+					if b.tuple {
+						t, ok := v.(*value.Tuple)
+						if !ok || len(t.Elems) != len(b.names) {
+							return false
+						}
+						vals = t.Elems
+					} else {
+						vals = []value.Value{v}
+					}
+					return evalBool(pred, push(env, vals...), c)
+				},
+				Print: func() string { return "{x \\in " + value.String(base) + " : ...}" },
+			}
+		}
+	}
+	var out []value.Value
+	forBindings([]cBound{x.bound}, env, c, func(e *Env) bool {
+		if evalBool(x.pred, e, c) {
+			out = append(out, boundValue(x.bound, e))
+		}
+		return true
+	})
+	return &value.Set{Elems: out}
+}
+
+func (x *nSetMap) eval(env *Env, c *Ctx) value.Value {
+	var out []value.Value
+	forBindings(x.bounds, env, c, func(e *Env) bool {
+		out = append(out, eval(x.elem, e, c))
+		return true
+	})
+	return value.NewSet(out)
+}
+
+func (x *nFuncCons) eval(env *Env, c *Ctx) value.Value {
+	return funcCons(x.bounds, x.body, env, c)
+}
+
+func (x *nFuncSet) eval(env *Env, c *Ctx) value.Value {
+	return &value.FuncSet{Dom: eval(x.dom, env, c), Rng: eval(x.rng, env, c)}
+}
+
+func (x *nRecord) eval(env *Env, c *Ctx) value.Value {
+	vals := make([]value.Value, len(x.vals))
+	for i, v := range x.vals {
+		vals[i] = eval(v, env, c)
+	}
+	return value.MakeRecord(x.names, vals)
+}
+
+func (x *nRecordSet) eval(env *Env, c *Ctx) value.Value {
+	sets := make([]value.Value, len(x.sets))
+	for i, v := range x.sets {
+		sets[i] = eval(v, env, c)
+	}
+	r := value.MakeRecord(x.names, sets)
+	return &value.RecordSet{Names: r.Names, Sets: r.Vals}
+}
+
+func (x *nExcept) eval(env *Env, c *Ctx) value.Value {
+	f := value.Strict(eval(x.fn, env, c))
+	for i, path := range x.paths {
+		f = exceptUpdate(f, path, func(old value.Value) value.Value {
+			return eval(x.vals[i], push(env, old), c)
+		}, env, c)
+	}
+	return f
+}
+
+func (x *nFuncApp) eval(env *Env, c *Ctx) value.Value {
+	f := eval(x.fn, env, c)
+	var arg value.Value
+	if len(x.args) == 1 {
+		arg = eval(x.args[0], env, c)
+	} else {
+		t := make([]value.Value, len(x.args))
+		for i, a := range x.args {
+			t[i] = eval(a, env, c)
+		}
+		arg = &value.Tuple{Elems: t}
+	}
+	return applyFcn(f, arg)
+}
+
+func (x *nDot) eval(env *Env, c *Ctx) value.Value {
+	r := eval(x.rec, env, c)
+	if !value.IsFcn(r) {
+		value.Fail("Attempted to apply the operator . to a non-record %s", value.String(r))
+	}
+	v, ok := value.Apply(r, x.field)
+	if !ok {
+		value.Fail("Attempted to access nonexistent field '%s' of record\n%s", x.field.Text(), value.String(r))
+	}
+	return v
+}
+
+func (x *nTuple) eval(env *Env, c *Ctx) value.Value {
+	elems := make([]value.Value, len(x.elems))
+	for i, e := range x.elems {
+		elems[i] = eval(e, env, c)
+	}
+	return &value.Tuple{Elems: elems}
+}
+
+func (x *nAnd) eval(env *Env, c *Ctx) value.Value {
+	for _, it := range x.items {
+		if !evalBool(it, env, c) {
+			return value.Bool(false)
+		}
+	}
+	return value.Bool(true)
+}
+
+func (x *nOr) eval(env *Env, c *Ctx) value.Value {
+	for _, it := range x.items {
+		if evalBool(it, env, c) {
+			return value.Bool(true)
+		}
+	}
+	return value.Bool(false)
+}
+
+func (x *nNot) eval(env *Env, c *Ctx) value.Value {
+	return value.Bool(!evalBool(x.x, env, c))
+}
+
+func (x *nImplies) eval(env *Env, c *Ctx) value.Value {
+	if !evalBool(x.a, env, c) {
+		return value.Bool(true)
+	}
+	return value.Bool(evalBool(x.b, env, c))
+}
+
+func (x *nEquiv) eval(env *Env, c *Ctx) value.Value {
+	return value.Bool(evalBool(x.a, env, c) == evalBool(x.b, env, c))
+}
+
+func (x *nEq) eval(env *Env, c *Ctx) value.Value {
+	eq := value.Equal(eval(x.a, env, c), eval(x.b, env, c))
+	return value.Bool(eq != x.neg)
+}
+
+func (x *nIn) eval(env *Env, c *Ctx) value.Value {
+	m := value.Member(eval(x.x, env, c), eval(x.s, env, c))
+	return value.Bool(m != x.neg)
+}
+
+func (x *nUnchanged) eval(env *Env, c *Ctx) value.Value {
+	if c.Next == nil {
+		value.Fail("UNCHANGED evaluated in a state context.")
+	}
+	a := eval(x.x, env, c)
+	b := eval(x.x, env, c.primed())
+	return value.Bool(value.Equal(a, b))
+}
+
+func (x *nEnabled) eval(env *Env, c *Ctx) value.Value {
+	return value.Bool(enabled(x.x, env, c))
+}
+
+func (x *nActionSub) eval(env *Env, c *Ctx) value.Value {
+	if c.Next == nil {
+		value.Fail("An action was evaluated in a state context.")
+	}
+	unch := value.Equal(eval(x.sub, env, c), eval(x.sub, env, c.primed()))
+	if x.box {
+		return value.Bool(unch || evalBool(x.action, env, c))
+	}
+	return value.Bool(!unch && evalBool(x.action, env, c))
+}
+
+func (x *nLambda) eval(env *Env, c *Ctx) value.Value {
+	return &value.OpVal{Name: "LAMBDA", Arity: len(x.params), Call: func(cc any, args []value.Value) value.Value {
+		return eval(x.body, push(env, args...), cc.(*Ctx))
+	}, Impl: &closure{body: x.body, env: env}}
+}
+
+func (x *nLabel) eval(env *Env, c *Ctx) value.Value {
+	return eval(x.x, env, c)
+}
+
+func (x *nOpRef) eval(env *Env, c *Ctx) value.Value {
+	return x.op(env)
+}
+
+func (x *nRecFunc) eval(env *Env, c *Ctx) value.Value {
+	return recFunc(x.d, c)
+}
+
+func (x *nLetFunc) eval(env *Env, c *Ctx) value.Value {
+	return letFunc(x, env, c)
+}
+
+func (x *nSelect) eval(env *Env, c *Ctx) value.Value {
+	return evalSelect(x, env, c)
+}
+
+func (x *nConst) eval(env *Env, c *Ctx) value.Value {
+	if v := x.cache.Load(); v != nil {
+		return *v
+	}
+	v := eval(x.x, env, c)
+	x.cache.Store(&v)
+	return v
+}
+
+func (x *nTemporal) eval(env *Env, c *Ctx) value.Value {
+	value.Fail("TLC cannot evaluate the temporal formula here.")
+	return nil
+}
+
+func (x *nFair) eval(env *Env, c *Ctx) value.Value {
+	value.Fail("TLC cannot evaluate the temporal formula here.")
+	return nil
+}
+
+func (x *nDeferred) eval(env *Env, c *Ctx) value.Value { return x.get().eval(env, c) }

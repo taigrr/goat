@@ -217,6 +217,24 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 	case *nIn:
 		if !x.neg {
 			if idx, ok := g.targetVar(x.x); ok && g.target[idx] == nil {
+				if se, ok := x.s.(*nSetEnum); ok && len(se.elems) <= 8 {
+					// v' \in {a, b, ...}: the elements in set order, without building the set
+					var buf [8]value.Value
+					es := buf[:0]
+					for _, n := range se.elems {
+						es = append(es, eval(n, env, g.c))
+					}
+					es = sortDedupe(es)
+					for _, e := range es {
+						g.target[idx] = e
+						g.k(k)
+						g.target[idx] = nil
+						if g.stop {
+							return
+						}
+					}
+					return
+				}
 				s := eval(x.s, env, g.c)
 				for _, e := range value.Enumerate(s).Elems {
 					g.target[idx] = e
@@ -564,4 +582,20 @@ func subChanged(sub Node, env *Env, c *Ctx) (changed bool) {
 		}
 	}()
 	return !value.Equal(eval(sub, env, c), eval(sub, env, c.primed()))
+}
+
+// sortDedupe sorts a few values in set order and removes duplicates, in place.
+func sortDedupe(es []value.Value) []value.Value {
+	for i := 1; i < len(es); i++ {
+		for j := i; j > 0 && value.Compare(es[j-1], es[j]) > 0; j-- {
+			es[j-1], es[j] = es[j], es[j-1]
+		}
+	}
+	out := es[:0]
+	for i, e := range es {
+		if i == 0 || value.Compare(out[len(out)-1], e) != 0 {
+			out = append(out, e)
+		}
+	}
+	return out
 }

@@ -298,71 +298,84 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		}
 		return c.runParallel(ctx, deadlock)
 	}
+	c.w.NoCopy = true
+	var (
+		i, idx   int32
+		cur      stateRec
+		curVals  []value.Value
+		succ     int
+		newCount int32
+		ai       int
+		a        *eval.Action
+	)
+	trI := func() []Step { return c.trace(i) }
+	trIdx := func() []Step { return c.trace(idx) }
+	cb := func(next []value.Value) bool {
+		c.gen++
+		succ++
+		for _, p := range s.ActionConstraints {
+			if !boolVal(s.EvalAction(p.Node, c.w, curVals, next)) {
+				return true
+			}
+		}
+		c.w.Level = int64(cur.level + 1)
+		defer func() { c.w.Level = int64(cur.level) }()
+		for _, p := range s.Constraints {
+			if !c.holds(p, next, trI, "constraint") {
+				return true
+			}
+		}
+		enc, f := c.encode(next)
+		if old, dup := c.seen[f]; dup {
+			c.recordEdge(i, old, int32(ai))
+			c.checkActions(curVals, next, i, ai)
+			return true
+		}
+		idx = c.addState(enc, i, int32(ai), cur.level+1)
+		c.seen[f] = idx
+		c.recordEdge(i, idx, int32(ai))
+		newCount++
+		if int64(cur.level+1) > c.depth {
+			c.depth = int64(cur.level + 1)
+		}
+		for _, p := range c.invs {
+			if !c.holds(p, next, trIdx, "invariant") {
+				c.stop(&Result{Status: StatusInvariant, Name: p.Name, Trace: c.trace(idx)})
+			}
+		}
+		c.checkActions(curVals, next, i, ai)
+		c.queue = append(c.queue, idx)
+		return true
+	}
+	expand := func() {
+		defer func() {
+			if r := recover(); r != nil {
+				switch e := r.(type) {
+				case *value.Error:
+					c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "eval", Where: a.Name, Trace: c.trace(i)})
+				case *eval.AssertError:
+					c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "assert", Trace: c.trace(i)})
+				case *eval.Incomplete:
+					c.stop(&Result{Status: StatusIncomplete, Message: e.Error(), Trace: c.trace(i)})
+				}
+				panic(r)
+			}
+		}()
+		s.Successors(c.w, a, curVals, cb)
+	}
 	for c.qhead < len(c.queue) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		i := c.queue[c.qhead]
+		i = c.queue[c.qhead]
 		c.qhead++
-		cur := c.states[i]
-		curVals := c.load(i)
+		cur = c.states[i]
+		curVals = c.load(i)
 		c.w.Level = int64(cur.level)
-		succ := 0
-		var newCount int32
-		for ai, a := range s.Actions {
-			func() {
-				defer func() {
-					if r := recover(); r != nil {
-						switch e := r.(type) {
-						case *value.Error:
-							c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "eval", Where: a.Name, Trace: c.trace(i)})
-						case *eval.AssertError:
-							c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "assert", Trace: c.trace(i)})
-						case *eval.Incomplete:
-							c.stop(&Result{Status: StatusIncomplete, Message: e.Error(), Trace: c.trace(i)})
-						}
-						panic(r)
-					}
-				}()
-				s.Successors(c.w, a, curVals, func(next []value.Value) bool {
-					defer func() { c.w.Level = int64(cur.level) }()
-					c.gen++
-					succ++
-					for _, p := range s.ActionConstraints {
-						if !boolVal(s.EvalAction(p.Node, c.w, curVals, next)) {
-							return true
-						}
-					}
-					c.w.Level = int64(cur.level + 1)
-					for _, p := range s.Constraints {
-						if !c.holds(p, next, func() []Step { return c.trace(i) }, "constraint") {
-							return true
-						}
-					}
-					enc, f := c.encode(next)
-					if old, dup := c.seen[f]; dup {
-						c.recordEdge(i, old, int32(ai))
-						c.checkActions(curVals, next, i, ai)
-						return true
-					}
-					idx := c.addState(enc, i, int32(ai), cur.level+1)
-					c.seen[f] = idx
-					c.recordEdge(i, idx, int32(ai))
-					newCount++
-					if int64(cur.level+1) > c.depth {
-						c.depth = int64(cur.level + 1)
-					}
-					tr := func() []Step { return c.trace(idx) }
-					for _, p := range c.invs {
-						if !c.holds(p, next, tr, "invariant") {
-							c.stop(&Result{Status: StatusInvariant, Name: p.Name, Trace: c.trace(idx)})
-						}
-					}
-					c.checkActions(curVals, next, i, ai)
-					c.queue = append(c.queue, idx)
-					return true
-				})
-			}()
+		succ = 0
+		newCount = 0
+		for ai, a = range s.Actions {
+			expand()
 		}
 		c.outdeg = append(c.outdeg, newCount)
 		if succ == 0 && deadlock {
