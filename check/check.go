@@ -4,6 +4,7 @@ package check
 import (
 	"context"
 	"errors"
+	"os"
 	"sort"
 
 	"github.com/taigrr/everystate-go/tla/eval"
@@ -104,6 +105,7 @@ type checker struct {
 	initDone bool
 	invs     []eval.Pred
 
+	scratch   []byte
 	live      bool
 	otf       []*onTheFly
 	edges     []liveEdge
@@ -291,6 +293,9 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 	}
 
 	if opts.Workers > 1 && !orderDependent(s) && len(c.otf) == 0 {
+		if !c.live && os.Getenv("EVERYSTATE_GO_COMMITTER") == "" {
+			return c.runLevels(ctx, deadlock)
+		}
 		return c.runParallel(ctx, deadlock)
 	}
 	for c.qhead < len(c.queue) {

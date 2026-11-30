@@ -80,6 +80,11 @@ type AssumeInfo struct {
 // Worker is the per-thread evaluation state.
 type Worker struct {
 	Level int64
+	// NoCopy passes successor states to the callback in a buffer that is reused afterwards.
+	NoCopy bool
+	// Scratch is a buffer for the checker's use.
+	Scratch []byte
+	gen     *gen
 }
 
 // LoadError is an error found while loading a specification.

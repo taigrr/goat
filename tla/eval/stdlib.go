@@ -406,6 +406,12 @@ func coreOpTable() map[string]builtinFn {
 		},
 		`\`: func(c *Ctx, env *Env, args []Node) value.Value {
 			a, b := argSet(eval(args[0], env, c), 0, `\`), argSet(eval(args[1], env, c), 1, `\`)
+			if sa, ok := a.(*value.Set); ok {
+				if sb, ok := b.(*value.Set); ok && homogeneous(sa) && homogeneous(sb) &&
+					(len(sa.Elems) == 0 || len(sb.Elems) == 0 || value.KindClass(sa.Elems[0]) == value.KindClass(sb.Elems[0])) {
+					return value.DiffSorted(sa, sb)
+				}
+			}
 			var out []value.Value
 			for _, e := range value.Enumerate(a).Elems {
 				if !value.Member(e, b) {
@@ -535,9 +541,12 @@ func union(a, b value.Value) value.Value {
 	if !isEnumerable(a) || !isEnumerable(b) || isBig(a) || isBig(b) {
 		return &value.UnionSet{Sets: []value.Value{a, b}}
 	}
-	ea, eb := value.Enumerate(a).Elems, value.Enumerate(b).Elems
-	all := make([]value.Value, 0, len(ea)+len(eb))
-	all = append(append(all, ea...), eb...)
+	sa, sb := value.Enumerate(a), value.Enumerate(b)
+	if homogeneous(sa) && homogeneous(sb) && (len(sa.Elems) == 0 || len(sb.Elems) == 0 || value.KindClass(sa.Elems[0]) == value.KindClass(sb.Elems[0])) {
+		return value.UnionSorted(sa, sb)
+	}
+	all := make([]value.Value, 0, len(sa.Elems)+len(sb.Elems))
+	all = append(append(all, sa.Elems...), sb.Elems...)
 	return value.NewSet(all)
 }
 
@@ -593,4 +602,13 @@ func (s *Spec) print(line string) {
 	p.mu.Lock()
 	fmt.Fprintln(p.w, line)
 	p.mu.Unlock()
+}
+
+// homogeneous reports whether all elements of s have the same kind (so it is totally ordered).
+func homogeneous(s *value.Set) bool {
+	if len(s.Elems) == 0 {
+		return true
+	}
+	k := value.KindClass(s.Elems[0])
+	return k != 0 && value.KindClass(s.Elems[len(s.Elems)-1]) == k
 }

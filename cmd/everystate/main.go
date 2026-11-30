@@ -77,6 +77,12 @@ func main() {
 	code := run(os.Args[1:], out)
 	out.Flush()
 	pprof.StopCPUProfile()
+	if pf := os.Getenv("EVERYSTATE_GO_MEMPROFILE"); pf != "" {
+		if f, err := os.Create(pf); err == nil {
+			pprof.Lookup("allocs").WriteTo(f, 0)
+			f.Close()
+		}
+	}
 	os.Exit(code)
 }
 

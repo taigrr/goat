@@ -8,30 +8,35 @@ import (
 
 const chunkSize = 1 << 22
 
-// store keeps encoded states in large pointer-free chunks. One goroutine appends; any number
-// read the states already published to them.
+// store keeps encoded states in large pointer-free chunks. Writers fill chunks of their own;
+// readers can read any state already published to them.
 type store struct {
-	chunks [1 << 16]atomic.Pointer[[]byte]
-	cur    int
-	used   int
+	chunks    [1 << 16]atomic.Pointer[[]byte]
+	nextChunk atomic.Int64
+	main      storeWriter
 }
 
-// add appends enc and returns its location.
-func (s *store) add(enc []byte) int64 {
-	c := s.chunks[s.cur].Load()
-	if c == nil || s.used+len(enc) > len(*c) {
-		if c != nil {
-			s.cur++
-		}
+type storeWriter struct {
+	chunk int64
+	buf   []byte
+	used  int
+}
+
+func (s *store) add(enc []byte) int64 { return s.addW(&s.main, enc) }
+
+// addW appends enc with writer w and returns its location.
+func (s *store) addW(w *storeWriter, enc []byte) int64 {
+	if w.buf == nil || w.used+len(enc) > len(w.buf) {
 		size := max(chunkSize, len(enc))
-		b := make([]byte, size)
-		s.chunks[s.cur].Store(&b)
-		s.used = 0
-		c = &b
+		w.buf = make([]byte, size)
+		w.chunk = s.nextChunk.Add(1) - 1
+		w.used = 0
+		b := w.buf
+		s.chunks[w.chunk].Store(&b)
 	}
-	off := int64(s.cur)<<32 | int64(s.used)
-	copy((*c)[s.used:], enc)
-	s.used += len(enc)
+	off := w.chunk<<32 | int64(w.used)
+	copy(w.buf[w.used:], enc)
+	w.used += len(enc)
 	return off
 }
 
@@ -48,13 +53,15 @@ func (c *checker) load(i int32) []value.Value {
 
 // encode returns the encoding and fingerprint of a state.
 func (c *checker) encode(st []value.Value) ([]byte, uint64) {
-	enc := value.EncodeState(nil, st)
+	c.scratch = value.EncodeState(c.scratch[:0], st)
+	enc := c.scratch
 	if c.s.View == nil && len(c.s.Perms) == 0 {
 		return enc, value.HashBytes(enc)
 	}
 	return enc, c.fp(st)
 }
 
+// addState stores a state (enc may be the scratch buffer; it is copied).
 func (c *checker) addState(enc []byte, parent, action, level int32) int32 {
 	idx := int32(len(c.states))
 	c.states = append(c.states, stateRec{off: c.store.add(enc), n: int32(len(enc)), parent: parent, action: action, level: level})

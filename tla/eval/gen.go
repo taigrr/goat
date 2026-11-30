@@ -15,6 +15,60 @@ type gen struct {
 	init   bool
 	target []value.Value
 	stop   bool
+	leaf   func()
+	succFn func([]value.Value) bool
+	noCopy bool
+	slab   [][]cont
+	used   int // conts handed out in the current chunk
+	chunk  int
+}
+
+// cont is a continuation: what remains to be enumerated after the current conjunct.
+type cont struct {
+	n    Node
+	env  *Env
+	fn   func(next *cont)
+	next *cont
+}
+
+const contChunk = 256
+
+func (g *gen) reset() {
+	g.used, g.chunk, g.stop = 0, 0, false
+}
+
+func (g *gen) newCont(n Node, env *Env, fn func(*cont), next *cont) *cont {
+	if g.chunk == len(g.slab) {
+		g.slab = append(g.slab, make([]cont, contChunk))
+	}
+	k := &g.slab[g.chunk][g.used]
+	*k = cont{n: n, env: env, fn: fn, next: next}
+	g.used++
+	if g.used == contChunk {
+		g.chunk++
+		g.used = 0
+	}
+	return k
+}
+
+// k resumes a continuation.
+func (g *gen) k(c *cont) {
+	if g.stop {
+		return
+	}
+	if c == nil {
+		if g.leaf != nil {
+			g.leaf()
+		} else {
+			g.successor()
+		}
+		return
+	}
+	if c.fn != nil {
+		c.fn(c.next)
+		return
+	}
+	g.run(c.n, c.env, c.next)
 }
 
 func (g *gen) targetVar(n Node) (int, bool) {
@@ -32,14 +86,18 @@ func (g *gen) targetVar(n Node) (int, bool) {
 	return 0, false
 }
 
-// run enumerates n; k is called for each complete branch.
-func (g *gen) run(n Node, env *Env, k func()) {
+// run enumerates n and then the continuation k.
+func (g *gen) run(n Node, env *Env, k *cont) {
 	if g.stop {
 		return
 	}
 	switch x := n.(type) {
 	case *nAnd:
-		g.seq(x.items, 0, env, k)
+		c := k
+		for i := len(x.items) - 1; i >= 1; i-- {
+			c = g.newCont(x.items[i], env, nil, c)
+		}
+		g.run(x.items[0], env, c)
 		return
 	case *nOr:
 		for _, it := range x.items {
@@ -64,15 +122,11 @@ func (g *gen) run(n Node, env *Env, k func()) {
 				envs = append(envs, e)
 				return true
 			})
-			var conj func(i int)
-			conj = func(i int) {
-				if i == len(envs) {
-					k()
-					return
-				}
-				g.run(x.body, envs[i], func() { conj(i + 1) })
+			c := k
+			for i := len(envs) - 1; i >= 0; i-- {
+				c = g.newCont(x.body, envs[i], nil, c)
 			}
-			conj(0)
+			g.k(c)
 			return
 		}
 	case *nDef:
@@ -135,7 +189,7 @@ func (g *gen) run(n Node, env *Env, k func()) {
 	case *nImplies:
 		if x.b.level() >= LAction || g.init {
 			if !evalBool(x.a, env, g.c) {
-				k()
+				g.k(k)
 				return
 			}
 			g.run(x.b, env, k)
@@ -145,7 +199,9 @@ func (g *gen) run(n Node, env *Env, k func()) {
 		if !x.neg {
 			if idx, ok := g.targetVar(x.a); ok && g.target[idx] == nil {
 				v := eval(x.b, env, g.c)
-				g.assign(idx, v, k)
+				g.target[idx] = v
+				g.k(k)
+				g.target[idx] = nil
 				return
 			}
 		}
@@ -154,7 +210,9 @@ func (g *gen) run(n Node, env *Env, k func()) {
 			if idx, ok := g.targetVar(x.x); ok && g.target[idx] == nil {
 				s := eval(x.s, env, g.c)
 				for _, e := range value.Enumerate(s).Elems {
-					g.assign(idx, e, k)
+					g.target[idx] = e
+					g.k(k)
+					g.target[idx] = nil
 					if g.stop {
 						return
 					}
@@ -174,36 +232,21 @@ func (g *gen) run(n Node, env *Env, k func()) {
 			return
 		}
 		if !g.init {
-			g.run(x.action, env, func() {
+			g.run(x.action, env, g.newCont(nil, nil, func(next *cont) {
 				if subChanged(x.sub, env, g.c) {
-					k()
+					g.k(next)
 				}
-			})
+			}, k))
 			return
 		}
 	}
 	if evalBool(n, env, g.c) {
-		k()
+		g.k(k)
 	}
 }
 
-func (g *gen) seq(items []Node, i int, env *Env, k func()) {
-	if i == len(items) {
-		k()
-		return
-	}
-	g.run(items[i], env, func() { g.seq(items, i+1, env, k) })
-}
-
-func (g *gen) assign(idx int, v value.Value, k func()) {
-	g.target[idx] = v
-	k()
-	g.target[idx] = nil
-}
-
-// unchanged treats UNCHANGED e as e' = e for each variable of e.
 // unchangedCache memoizes the variables of UNCHANGED operands (they depend only on the node).
-var unchangedCache sync.Map // Node -> []int (nil slice stored as notVars)
+var unchangedCache sync.Map // Node -> []int, or notVars
 
 type notVars struct{}
 
@@ -223,15 +266,17 @@ func cachedUnchangedVars(n Node, env *Env) ([]int, bool) {
 	return vs, ok
 }
 
-func (g *gen) unchanged(n Node, env *Env, k func()) {
+// unchanged treats UNCHANGED e as e' = e for each variable of e.
+func (g *gen) unchanged(n Node, env *Env, k *cont) {
 	vars, ok := cachedUnchangedVars(n, env)
 	if !ok {
 		if evalBool(&nUnchanged{base{n.span(), LAction}, n}, env, g.c) {
-			k()
+			g.k(k)
 		}
 		return
 	}
-	var assigned []int
+	var buf [16]int
+	assigned := buf[:0]
 	for _, idx := range vars {
 		if g.target[idx] == nil {
 			g.target[idx] = g.c.Cur[idx]
@@ -243,7 +288,7 @@ func (g *gen) unchanged(n Node, env *Env, k func()) {
 			return
 		}
 	}
-	k()
+	g.k(k)
 	for _, a := range assigned {
 		g.target[a] = nil
 	}
@@ -280,7 +325,7 @@ func unchangedVars(n Node, env *Env) ([]int, bool) {
 func (s *Spec) InitStates(w *Worker, fn func(st []value.Value) bool) {
 	c := &Ctx{Cur: make([]value.Value, len(s.Vars)), S: s, W: w}
 	g := &gen{c: c, init: true, target: c.Cur}
-	g.run(s.Init, &Env{}, func() {
+	g.leaf = func() {
 		for i, v := range c.Cur {
 			if v == nil {
 				value.Fail("The variable %s was not initialized.", s.Vars[i])
@@ -290,7 +335,8 @@ func (s *Spec) InitStates(w *Worker, fn func(st []value.Value) bool) {
 		if !fn(st) {
 			g.stop = true
 		}
-	})
+	}
+	g.run(s.Init, &Env{}, nil)
 }
 
 // Action is one disjunct of the next-state relation, as TLC splits it.
@@ -437,18 +483,42 @@ func constArgs(args []Node, env *Env, c *Ctx) (vals []value.Value, ok bool) {
 
 // Successors enumerates the successors of cur under action a; fn returns false to stop.
 func (s *Spec) Successors(w *Worker, a *Action, cur []value.Value, fn func(next []value.Value) bool) {
-	c := &Ctx{Cur: cur, Next: make([]value.Value, len(s.Vars)), S: s, W: w}
-	g := &gen{c: c, target: c.Next}
-	g.run(a.node, a.env, func() {
-		for i, v := range c.Next {
-			if v == nil {
-				panic(&Incomplete{Var: s.Vars[i]})
-			}
+	var g *gen
+	if w != nil && w.gen != nil {
+		g = w.gen
+		g.reset()
+	} else {
+		g = &gen{c: &Ctx{Next: make([]value.Value, len(s.Vars))}}
+		if w != nil {
+			w.gen = g
 		}
-		if !fn(append([]value.Value(nil), c.Next...)) {
-			g.stop = true
+	}
+	c := g.c
+	*c = Ctx{Cur: cur, Next: c.Next, S: s, W: w}
+	for i := range c.Next {
+		c.Next[i] = nil
+	}
+	g.target = c.Next
+	g.succFn = fn
+	g.noCopy = w != nil && w.NoCopy
+	g.leaf = nil
+	g.run(a.node, a.env, nil)
+}
+
+func (g *gen) successor() {
+	next := g.c.Next
+	for i, v := range next {
+		if v == nil {
+			panic(&Incomplete{Var: g.c.S.Vars[i]})
 		}
-	})
+	}
+	st := next
+	if !g.noCopy {
+		st = append([]value.Value(nil), next...)
+	}
+	if !g.succFn(st) {
+		g.stop = true
+	}
 }
 
 // Incomplete reports a successor state that the action left partly unspecified.
@@ -463,10 +533,11 @@ func enabled(n Node, env *Env, c *Ctx) bool {
 	c2 := &Ctx{Cur: c.Cur, Next: make([]value.Value, len(c.Cur)), S: c.S, W: c.W}
 	g := &gen{c: c2, target: c2.Next}
 	found := false
-	g.run(n, env, func() {
+	g.leaf = func() {
 		found = true
 		g.stop = true
-	})
+	}
+	g.run(n, env, nil)
 	return found
 }
 

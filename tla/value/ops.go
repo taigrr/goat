@@ -2,6 +2,7 @@ package value
 
 import (
 	"math/bits"
+	"slices"
 	"sort"
 )
 
@@ -22,7 +23,7 @@ func NewSet(elems []Value) *Set {
 	if sorted {
 		return &Set{Elems: elems}
 	}
-	sort.SliceStable(elems, func(i, j int) bool { return Compare(elems[i], elems[j]) < 0 })
+	slices.SortStableFunc(elems, Compare)
 	out := elems[:1]
 	for _, e := range elems[1:] {
 		if Compare(out[len(out)-1], e) != 0 {
@@ -68,7 +69,7 @@ func MakeFuncUnsorted(keys, vals []Value) Value {
 	for i := range idx {
 		idx[i] = i
 	}
-	sort.SliceStable(idx, func(a, b int) bool { return Compare(keys[idx[a]], keys[idx[b]]) < 0 })
+	slices.SortStableFunc(idx, func(a, b int) int { return Compare(keys[a], keys[b]) })
 	k2 := make([]Value, len(keys))
 	v2 := make([]Value, len(keys))
 	for i, j := range idx {
@@ -804,3 +805,57 @@ func FP(v Value) uint64 { return Fingerprint(fpSeed, v) }
 
 // Seed is the initial fingerprint state.
 const Seed uint64 = fpSeed
+
+// UnionSorted merges two normalized sets.
+func UnionSorted(a, b *Set) *Set {
+	if len(a.Elems) == 0 {
+		return b
+	}
+	if len(b.Elems) == 0 {
+		return a
+	}
+	out := make([]Value, 0, len(a.Elems)+len(b.Elems))
+	i, j := 0, 0
+	for i < len(a.Elems) && j < len(b.Elems) {
+		switch c := Compare(a.Elems[i], b.Elems[j]); {
+		case c < 0:
+			out = append(out, a.Elems[i])
+			i++
+		case c > 0:
+			out = append(out, b.Elems[j])
+			j++
+		default:
+			out = append(out, a.Elems[i])
+			i++
+			j++
+		}
+	}
+	out = append(out, a.Elems[i:]...)
+	out = append(out, b.Elems[j:]...)
+	return &Set{Elems: out}
+}
+
+// KindClass is the ordering class of a value (0 for model values).
+func KindClass(v Value) int { return kindClass(v) }
+
+// DiffSorted is a \ b for normalized sets of one kind.
+func DiffSorted(a, b *Set) *Set {
+	if len(b.Elems) == 0 || len(a.Elems) == 0 {
+		return a
+	}
+	out := make([]Value, 0, len(a.Elems))
+	j := 0
+	for _, e := range a.Elems {
+		for j < len(b.Elems) && Compare(b.Elems[j], e) < 0 {
+			j++
+		}
+		if j < len(b.Elems) && Compare(b.Elems[j], e) == 0 {
+			continue
+		}
+		out = append(out, e)
+	}
+	if len(out) == len(a.Elems) {
+		return a
+	}
+	return &Set{Elems: out}
+}

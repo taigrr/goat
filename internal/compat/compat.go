@@ -39,7 +39,8 @@ type Mode struct {
 
 // Modes are the output flavours that can be compared.
 var Modes = []Mode{{"text", nil, ""}, {"json", []string{"-json"}, ""},
-	{"text-w8", []string{"-workers", "8"}, "text"}, {"json-w8", []string{"-json", "-workers", "8"}, "json"}}
+	{"text-w8", []string{"-workers", "8"}, "text"}, {"json-w8", []string{"-json", "-workers", "8"}, "json"},
+	{"json-w32", []string{"-json", "-workers", "32"}, "json"}}
 
 // Output is the normalized result of one run.
 type Output struct {

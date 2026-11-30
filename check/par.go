@@ -59,6 +59,7 @@ type slot struct {
 
 type qitem struct {
 	idx   int32
+	pos   int64 // position in its level (level-synchronous search)
 	level int32
 	off   int64
 	n     int32
@@ -101,6 +102,7 @@ type par struct {
 	stop    atomic.Bool
 	evalMu  sync.RWMutex // workers hold it shared; the committer exclusively for fallbacks
 	seen    *fpSet
+	levels  *minSet // level-synchronous search: claims of new states
 	workers int
 }
 
@@ -166,6 +168,8 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 	c := p.c
 	s := c.s
 	exp = &expansion{}
+	w.NoCopy = true
+	defer func() { w.NoCopy = false }()
 	vals := value.DecodeState(c.store.get(it.off, it.n), len(s.Vars))
 	defer func() {
 		if r := recover(); r != nil {
@@ -203,13 +207,19 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 						return true
 					}
 				}
-				sc.enc = value.EncodeState(nil, next)
+				w.Scratch = value.EncodeState(w.Scratch[:0], next)
 				if s.View == nil && len(s.Perms) == 0 {
-					sc.fp = value.HashBytes(sc.enc)
+					sc.fp = value.HashBytes(w.Scratch)
 				} else {
 					sc.fp = c.fpWith(w, next)
 				}
-				if p.seen.has(sc.fp) {
+				var known bool
+				if p.levels != nil {
+					known = !p.levels.claim(sc.fp, claimKey(it.level, it.pos, len(exp.succs)))
+				} else {
+					known = p.seen.has(sc.fp)
+				}
+				if known {
 					sc.known = true
 				} else {
 					sc.inv = -1
@@ -236,8 +246,8 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 						break
 					}
 				}
-				if sc.known && sc.act < 0 {
-					sc.enc = nil
+				if !sc.known || sc.act >= 0 {
+					sc.enc = append([]byte(nil), w.Scratch...)
 				}
 				exp.succs = append(exp.succs, sc)
 				return true
