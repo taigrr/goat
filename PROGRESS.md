@@ -137,3 +137,14 @@ choose overflow).
 - Evaluator speed (closure compilation) to pull ahead of everystate on large specs.
 - Parameterized instances; TLC's liveness cycle order; periodic -lncheck; -simulate, -dump,
   -tool, conform, PlusCal.
+
+## Evaluator pass (after M6)
+Method dispatch per node instead of a type switch; closed constant subexpressions evaluated once;
+small set literals enumerated in place for `v' \in {..}`; `S \cup {e}` / `S \ {e}` without
+building `{e}`; parent states decoded into a per-worker arena; closure-free sequential loop;
+UNCHANGED variable lists cached on nodes. bench (16 cores/32 threads), goat vs everystate:
+workers-ok w1 0.66/0.64, w32 0.145/0.170; constraints-ok w32 0.131/0.146; big-N90 w32
+0.286/0.296; many-init w32 0.040/0.086; DocQueue-Stuck w32 0.041/0.080.
+Note: a lock-free claim table was tried and was not faster than the sharded mutex map; the
+remaining parallel overhead is mostly lower all-core clock (CPU time at 4 workers is 1.4x the
+sequential, at 32 2.8x).
