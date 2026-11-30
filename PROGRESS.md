@@ -9,11 +9,20 @@ observed behaviour of the everystate 0.4.2 binary (used as an oracle). everystat
 not read or translated. Its test inputs are vendored under testdata/upstream/ with their MIT notice.
 
 ## Layout
-- `internal/compat`, `cmd/compat`: compat harness (case discovery, run, normalize, golden record/diff)
-- `tools/extract-corpus.mjs`: materializes everystate's test inputs into `testdata/upstream/<group>/<case>/`
-- `testdata/local/`: our own cases (DocQueue from the research run)
-- `testdata/golden/`: normalized oracle outputs (`text.json`, `json.json` per case)
-- planned: `tla/{lexer,parser,ast,eval}`, `cfg`, `check`, `trace`, `cmd/everystate`, `cmd/everystate-mcp`, root package API
+- `goat.go`, `parse.go`: library API (Check, CheckSource, Parse, Validate)
+- `cmd/goat` (CLI), `cmd/goat-mcp` (MCP server), `cmd/compat` + `internal/compat` (harness)
+- `internal/run`: the command line's check flow (text, -json, -tool, -simulate, -dump), shared by
+  CLI, library and MCP
+- `tla/lexer`, `tla/parser`, `tla/ast`, `tla/value`, `tla/eval`; `cfg`; `check` (BFS, parallel
+  level-synchronous and committer searches, liveness, simulation, dump); `trace` (output)
+- `stdlib/community`: embedded CommunityModules (MIT)
+- `testdata/upstream` (everystate test inputs, MIT), `testdata/local`, `testdata/golden`,
+  `testdata/sim`; `tools/extract-corpus.mjs`; `bench/`
+
+## Current status (summary)
+Compat: every mode passes except workers/liveness{,-view,-symmetry} (TLC's choice of
+counterexample cycle). goat beats everystate at 32 workers on every bench spec. Open: conform,
+PlusCal, TLC fingerprints (dot node names, liveness cycle order), IOUtils serialization.
 
 ## Milestones
 - [x] M0 skeleton, LICENSE, harness, corpus (115 cases x 2 modes), baseline

@@ -24,7 +24,18 @@ CGO_ENABLED=0 go install github.com/taigrr/goat/cmd/goat-mcp@latest
 ## Command line
 
 ```sh
-goat [-config FILE] [-deadlock] [-json] [-workers N|auto] SPEC[.tla]
+goat [options] SPEC[.tla]
+
+  -config FILE                  configuration file (default: SPEC.cfg)
+  -deadlock                     do not check for deadlock
+  -json                         print one JSON result object
+  -tool                         TLC's -tool message framing
+  -workers N|auto               search with N threads (the result is the same as with 1)
+  -lncheck default|final|off    when temporal properties are checked
+  -dump [dot[,actionlabels]] FILE   write the reachable state graph
+  -simulate [num=N]             random behaviours instead of all states
+  -depth N, -seed N, -aril N    simulation: steps per behaviour, random choices
+  -fp N, -metadir DIR, ...      accepted for compatibility
 ```
 
 | Exit | Meaning |
@@ -52,7 +63,9 @@ Statuses: `ok`, `invariant`, `invariant-init`, `deadlock`, `action-property`, `l
 an effect on the result (`-fp`, `-metadir`, `-cleanup`, `-terse`, `-D...`, ...) are accepted.
 
 `-workers N` searches in parallel; the output (counts, traces, everything but the banner) is the
-same as with one worker.
+same as with one worker. Temporal properties are checked periodically during the search (at
+65536 expanded states, then at every fourfold growth) and on the complete graph, as everystate
+does; `-lncheck final` checks once at the end.
 
 ## Library
 
@@ -113,11 +126,13 @@ bin/compat -bin bin/goat -modes text,json,text-w8,json-w32 -run liveness
 ```
 
 The corpus (`testdata/upstream`: everystate's test inputs under their MIT license, plus
-`testdata/local`) has 115 cases, 230 runs in text and JSON: **224 match (97.4%)**, the same with
-`-workers 8`. The remaining differences are listed in PROGRESS.md. The TLA+ community modules
+`testdata/local`) has 117 cases, compared in text, JSON, `-workers 8`/`32`, `-tool`, `-dump`
+and `-dump dot` modes. Everything matches except the counterexample cycle printed for three
+liveness cases (verdict, counts and loop index match); see PROGRESS.md. The TLA+ community modules
 are embedded (`stdlib/community`, MIT) with native versions of the operators TLC implements in
-Java. Not implemented yet: `-simulate`, `-dump`, `-tool`, `conform`,
-PlusCal, periodic liveness checking (`-lncheck`), IOUtils' Java serialization.
+Java. Not implemented yet: `conform`, PlusCal translation,
+IOUtils' Java serialization. `-simulate` makes its own random choices (as everystate's differ from
+TLC's), and `-dump dot` names nodes with goat's fingerprints rather than TLC's.
 
 Known differences: for some liveness violations the cycle printed is a different (valid) cycle
 than TLC's; the banner names goat.
@@ -126,12 +141,13 @@ than TLC's; the banner names goat.
 
 `bench/bench.py` compares wall time and peak memory with everystate (16 cores, 32 threads):
 
-| spec (distinct states) | workers | goat | everystate |
-|---|---|---|---|
-| workers-ok (340k) | 32 | 0.18 s | 0.17 s |
-| constraints-ok (231k) | 32 | 0.15 s | 0.15 s |
-| many-init (46k) | 32 | 0.05 s | 0.09 s |
-| DocQueue-Stuck (25k) | 32 | 0.05 s | 0.08 s |
+| spec (distinct states) | 1 worker goat / everystate | 32 workers goat / everystate |
+|---|---|---|
+| workers-ok (340k) | 0.66 / 0.64 s | 0.145 / 0.170 s |
+| constraints-ok (231k) | 0.60 / 0.64 s | 0.131 / 0.146 s |
+| big N=90 (761k) | 1.45 / 1.46 s | 0.286 / 0.296 s |
+| many-init (46k) | 0.11 / 0.08 s | 0.040 / 0.086 s |
+| DocQueue-Stuck (25k) | 0.14 / 0.10 s | 0.041 / 0.080 s |
 
 ## License
 
