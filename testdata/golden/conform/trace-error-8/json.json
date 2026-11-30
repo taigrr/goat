@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "{\"status\":\"trace-error\",\"message\":\"an observation must be a JSON object such as {\\\"action\\\": \\\"Send\\\", \\\"state\\\": {\\\"sent\\\": 1}}\",\"line\":1,\"observations\":0,\"ignored\":0,\"matched\":0,\"candidates\":0,\"lastMatched\":null}\n"
+}

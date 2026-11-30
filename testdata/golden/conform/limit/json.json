@@ -1,0 +1,4 @@
+{
+ "exit": 22,
+ "stdout": "{\"status\":\"limit\",\"message\":\"More than 2 spec states are consistent with the trace at line 3; the check was stopped without a verdict.\",\"observations\":3,\"ignored\":0,\"matched\":2,\"candidates\":0,\"failed\":{\"index\":3,\"line\":3,\"observation\":{\"state\":{}}},\"lastMatched\":{\"index\":2,\"line\":2,\"candidates\":2},\"hints\":[\"Narrow the candidates: log more variables, name the action in each observation, or use a smaller -hidden. Or raise the limit with -limit N.\"]}\n"
+}

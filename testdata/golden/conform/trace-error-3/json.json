@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "{\"status\":\"trace-error\",\"message\":\"\\\"z\\\" is not a variable of Two. Its variables are: x, y.\",\"line\":2,\"observations\":0,\"ignored\":0,\"matched\":0,\"candidates\":0,\"lastMatched\":null}\n"
+}

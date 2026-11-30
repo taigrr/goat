@@ -67,6 +67,15 @@ same as with one worker. Temporal properties are checked periodically during the
 65536 expanded states, then at every fourfold growth) and on the complete graph, as everystate
 does; `-lncheck final` checks once at the end.
 
+## Trace conformance
+
+```
+goat conform -trace run.jsonl [-hidden N] [-stutter] [-behavior] [-limit N] [-json] Spec.tla
+```
+
+Each line of the trace is an observation (`{"action":..,"state":{..}}`); goat reports whether
+some behaviour of the spec explains it, or the first line that cannot be matched and why.
+
 ## Library
 
 ```go
@@ -130,7 +139,9 @@ The corpus (`testdata/upstream`: everystate's test inputs under their MIT licens
 and `-dump dot` modes. Everything matches except the counterexample cycle printed for three
 liveness cases (verdict, counts and loop index match); see PROGRESS.md. The TLA+ community modules
 are embedded (`stdlib/community`, MIT) with native versions of the operators TLC implements in
-Java. Not implemented yet: `conform`, PlusCal translation,
+Java. `goat conform` (trace conformance: does a recorded JSONL trace match a behaviour of the
+spec?) matches everystate on a 102-case corpus (`testdata/conform`), text and JSON.
+Not implemented yet: PlusCal translation,
 IOUtils' Java serialization. `-simulate` makes its own random choices (as everystate's differ from
 TLC's), and `-dump dot` names nodes with goat's fingerprints rather than TLC's.
 

@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Two: line 3 (observation 3 of 3) cannot be matched.\n\n  line 3: {\"state\":{\"x\":2,\"y\":0}}\n  last matched: line 2 (1 spec state consistent with the trace up to there)\n  before this step: x = 0, y = 0\n\nNo step the spec allows here produces the observed values.\nClosest step the spec allows:\n  IncX: x is 1 in the spec, 2 in the trace\nSteps the spec allows here, and the observed variables after each:\n  IncX  x = 1, y = 0\n  IncY  x = 0, y = 1\nHint: The observation can be matched if 1 step went unlogged before it. If the log does not record every step, rerun with -hidden 1.\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 0,
+ "stdout": "Trace conforms: 3 observations matched; the recorded run is a behaviour of Two.\n3 spec states are consistent with the whole trace.\nNote: Invariant YSmall is violated in 1 of the 3 spec states consistent with the trace at line 3. The trace does not say which state the system was in; model-check the spec.\n"
+}

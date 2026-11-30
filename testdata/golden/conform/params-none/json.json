@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"Start cannot happen here: the spec does not allow it in the state the trace has reached.\",\"line\":3,\"observations\":3,\"ignored\":0,\"matched\":2,\"candidates\":1,\"failed\":{\"index\":3,\"line\":3,\"observation\":{\"action\":\"Start\"}},\"lastMatched\":{\"index\":2,\"line\":2,\"candidates\":1},\"before\":[],\"nearest\":[{\"action\":\"Stop(p1)\",\"differs\":[]},{\"action\":\"Stop(p2)\",\"differs\":[]}],\"enabled\":[{\"action\":\"Stop(p1)\",\"produces\":{},\"matchesState\":true},{\"action\":\"Stop(p2)\",\"produces\":{},\"matchesState\":true}],\"hints\":[\"The observation can be matched if 1 step went unlogged before it. If the log does not record every step, rerun with -hidden 1.\"]}\n"
+}

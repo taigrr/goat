@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 1: an observation must be a JSON object such as {\"action\": \"Send\", \"state\": {\"sent\": 1}}\n"
+}

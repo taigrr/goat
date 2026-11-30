@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Two: line 1 (observation 1 of 1) cannot be matched.\n\n  line 1: {\"state\":{\"x\":0,\"y\":\"A\"}}\n  last matched: none\n\nNo initial state of the spec has the observed values.\nClosest initial state:\n  initial state: y is 0 in the spec, \"A\" in the trace\n"
+}

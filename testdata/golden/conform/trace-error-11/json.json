@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "{\"status\":\"trace-error\",\"message\":\"the trace is empty\",\"observations\":0,\"ignored\":0,\"matched\":0,\"candidates\":0,\"lastMatched\":null}\n"
+}

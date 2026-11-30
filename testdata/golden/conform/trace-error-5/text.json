@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 1: \"params\" cannot be checked for action IncX: in the model it has no parameters with fixed values (it is not an operator with parameters, or its arguments depend on the state). Remove \"params\" and observe the affected variables instead.\n"
+}

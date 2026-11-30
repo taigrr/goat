@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"IncX can happen here, but it does not produce the observed values.\",\"line\":2,\"observations\":2,\"ignored\":0,\"matched\":1,\"candidates\":1,\"failed\":{\"index\":2,\"line\":2,\"observation\":{\"action\":\"IncX\",\"state\":{\"x\":1,\"y\":2}}},\"lastMatched\":{\"index\":1,\"line\":1,\"candidates\":1},\"before\":[{\"x\":0,\"y\":0}],\"nearest\":[{\"action\":\"IncX\",\"differs\":[{\"var\":\"y\",\"observed\":2,\"expected\":0}]}],\"enabled\":[{\"action\":\"IncX\",\"produces\":{\"x\":1,\"y\":0},\"matchesState\":false},{\"action\":\"IncY\",\"produces\":{\"x\":0,\"y\":1},\"matchesState\":false}],\"hints\":[\"The observation can be matched if 2 steps went unlogged before it. If the log does not record every step, rerun with -hidden 2.\"]}\n"
+}

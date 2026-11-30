@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 1: \"action\" must be a string (the name of an action of the spec)\n"
+}

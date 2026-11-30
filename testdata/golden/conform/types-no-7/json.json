@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"No initial state of the spec has the observed values.\",\"line\":1,\"observations\":1,\"ignored\":0,\"matched\":0,\"candidates\":1,\"failed\":{\"index\":1,\"line\":1,\"observation\":{\"state\":{\"str\":\"Hi\"}}},\"lastMatched\":null,\"before\":[],\"nearest\":[{\"action\":null,\"differs\":[{\"var\":\"str\",\"observed\":\"Hi\",\"expected\":\"hi\"}]}],\"enabled\":[]}\n"
+}

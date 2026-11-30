@@ -1,0 +1,4 @@
+{
+ "exit": 0,
+ "stdout": "Trace conforms: 2 observations matched; the recorded run is a behaviour of Two.\n(1 trace entry without an \"action\" or \"state\" key ignored.)\n"
+}

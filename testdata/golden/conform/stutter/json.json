@@ -1,0 +1,4 @@
+{
+ "exit": 0,
+ "stdout": "{\"status\":\"conforms\",\"observations\":3,\"ignored\":0,\"matched\":3,\"candidates\":1,\"vars\":[\"x\",\"y\"],\"behavior\":[{\"line\":1,\"action\":null,\"state\":{\"x\":\"0\",\"y\":\"0\"}},{\"line\":2,\"action\":\"(stuttering)\",\"state\":{\"x\":\"0\",\"y\":\"0\"}},{\"line\":3,\"action\":\"IncX\",\"state\":{\"x\":\"1\",\"y\":\"0\"}}]}\n"
+}

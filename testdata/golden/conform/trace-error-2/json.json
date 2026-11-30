@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "{\"status\":\"trace-error\",\"message\":\"not valid JSON: unexpected text after the JSON value (JSON Lines: one object per line)\",\"line\":1,\"observations\":0,\"ignored\":0,\"matched\":0,\"candidates\":0,\"lastMatched\":null}\n"
+}

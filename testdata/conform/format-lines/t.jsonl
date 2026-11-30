@@ -1,0 +1,4 @@
+{"state":{"x":0}}
+
+{"ts":1,"level":"info","msg":"boot"}
+{"ts":2,"action":"IncX","state":{"x":1},"note":[1,{"a":null}]}

@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 1: not valid JSON: unexpected text after the JSON value (JSON Lines: one object per line)\n"
+}

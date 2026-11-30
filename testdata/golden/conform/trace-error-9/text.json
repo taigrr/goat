@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 1: variable \"x\" is given twice in one observation\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "Error: Invariant SumSmall is violated by the recorded behaviour at line 4.\nThe trace is a behaviour of the spec, so the spec itself allows this state and model checking finds it too: fix the model (or the invariant) first.\n\nThe behaviour up to this point is:\nState 1: \u003cInitial predicate\u003e\n/\\ x = 0\n/\\ y = 0\n\nState 2: \u003cIncX line 5, col 9 to line 5, col 37 of module Two\u003e\n/\\ x = 1\n/\\ y = 0\n\nState 3: \u003cIncX line 5, col 9 to line 5, col 37 of module Two\u003e\n/\\ x = 2\n/\\ y = 0\n\nState 4: \u003cIncX line 5, col 9 to line 5, col 37 of module Two\u003e\n/\\ x = 3\n/\\ y = 0\n\n"
+}

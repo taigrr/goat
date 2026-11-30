@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"No step the spec allows here produces the observed values.\",\"line\":2,\"observations\":3,\"ignored\":0,\"matched\":1,\"candidates\":1,\"failed\":{\"index\":2,\"line\":2,\"observation\":{\"state\":{\"x\":0,\"y\":0}}},\"lastMatched\":{\"index\":1,\"line\":1,\"candidates\":1},\"before\":[{\"x\":0,\"y\":0}],\"nearest\":[{\"action\":\"IncX\",\"differs\":[{\"var\":\"x\",\"observed\":0,\"expected\":1}]},{\"action\":\"IncY\",\"differs\":[{\"var\":\"y\",\"observed\":0,\"expected\":1}]}],\"enabled\":[{\"action\":\"IncX\",\"produces\":{\"x\":1,\"y\":0},\"matchesState\":false},{\"action\":\"IncY\",\"produces\":{\"x\":0,\"y\":1},\"matchesState\":false}],\"hints\":[\"The observation matches the state before it, unchanged. If this line records a snapshot rather than a step, rerun with -stutter.\"]}\n"
+}

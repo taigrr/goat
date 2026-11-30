@@ -1,0 +1,2 @@
+{"action": "Start", "params": ["p1"]}
+{"action": "Stop", "params": {"p": "p1"}, "state": {"pc": {"p1": "idle", "p2": "idle"}}}

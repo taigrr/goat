@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"Stop cannot happen here with these parameters; the spec allows it with (p1).\",\"line\":2,\"observations\":2,\"ignored\":0,\"matched\":1,\"candidates\":1,\"failed\":{\"index\":2,\"line\":2,\"observation\":{\"action\":\"Stop\",\"params\":[\"p2\"]}},\"lastMatched\":{\"index\":1,\"line\":1,\"candidates\":1},\"before\":[],\"nearest\":[{\"action\":\"Stop(p1)\",\"differs\":[]},{\"action\":\"Start(p2)\",\"differs\":[]}],\"enabled\":[{\"action\":\"Stop(p1)\",\"produces\":{},\"matchesState\":true},{\"action\":\"Start(p2)\",\"produces\":{},\"matchesState\":true}],\"hints\":[\"The observation can be matched if 1 step went unlogged before it. If the log does not record every step, rerun with -hidden 1.\"]}\n"
+}

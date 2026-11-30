@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"Handle can happen here, but it does not produce the observed values.\",\"line\":5,\"observations\":6,\"ignored\":0,\"matched\":4,\"candidates\":1,\"failed\":{\"index\":5,\"line\":5,\"observation\":{\"action\":\"Handle\",\"state\":{\"charges\":2}}},\"lastMatched\":{\"index\":4,\"line\":4,\"candidates\":1},\"before\":[{\"charges\":1}],\"nearest\":[{\"action\":\"Handle\",\"differs\":[{\"var\":\"charges\",\"observed\":2,\"expected\":1}]}],\"enabled\":[{\"action\":\"Send\",\"produces\":{\"charges\":1},\"matchesState\":false},{\"action\":\"Handle\",\"produces\":{\"charges\":1},\"matchesState\":false},{\"action\":\"LoseReply\",\"produces\":{\"charges\":1},\"matchesState\":false},{\"action\":\"Receive\",\"produces\":{\"charges\":1},\"matchesState\":false}]}\n"
+}

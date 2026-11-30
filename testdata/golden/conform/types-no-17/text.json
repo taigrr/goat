@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Types: line 1 (observation 1 of 1) cannot be matched.\n\n  line 1: {\"state\":{\"recs\":[{\"k\":1,\"j\":2}]}}\n  last matched: none\n\nNo initial state of the spec has the observed values.\nClosest initial state:\n  initial state: recs is [{\"k\":1,\"j\":1},{\"k\":1,\"j\":2}] in the spec, [{\"k\":1,\"j\":2}] in the trace\n"
+}

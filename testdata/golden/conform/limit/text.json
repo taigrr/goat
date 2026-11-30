@@ -1,0 +1,4 @@
+{
+ "exit": 22,
+ "stdout": "Error: More than 2 spec states are consistent with the trace at line 3; the check was stopped without a verdict.\n  last matched: line 2 (2 spec states consistent with the trace up to there)\nHint: Narrow the candidates: log more variables, name the action in each observation, or use a smaller -hidden. Or raise the limit with -limit N.\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 1: \"IncZ\" is not an action of Two. Its actions are: IncX, IncY.\n"
+}

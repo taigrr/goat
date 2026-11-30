@@ -1,0 +1,2 @@
+{"state": {"x": 0, "y": 0}}
+{"action": "IncX", "state": {"x": 0, "y": 2}}

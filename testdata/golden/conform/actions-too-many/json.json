@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"IncY cannot happen here: the spec does not allow it in the state the trace has reached.\",\"line\":5,\"observations\":5,\"ignored\":0,\"matched\":4,\"candidates\":1,\"failed\":{\"index\":5,\"line\":5,\"observation\":{\"action\":\"IncY\"}},\"lastMatched\":{\"index\":4,\"line\":4,\"candidates\":1},\"before\":[],\"nearest\":[{\"action\":\"IncX\",\"differs\":[]}],\"enabled\":[{\"action\":\"IncX\",\"produces\":{},\"matchesState\":true}]}\n"
+}

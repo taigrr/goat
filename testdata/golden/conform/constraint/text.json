@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Two: line 3 (observation 3 of 3) cannot be matched.\n\n  line 3: {\"state\":{\"x\":2}}\n  last matched: line 2 (1 spec state consistent with the trace up to there)\n  before this step: x = 1\n\nNo step the spec allows here produces the observed values.\nClosest step the spec allows:\n  IncY: x is 1 in the spec, 2 in the trace\nSteps the spec allows here, and the observed variables after each:\n  IncY  x = 1\nHint: 1 matching state is outside the model's bound Bound (a CONSTRAINT in the configuration). Rerun with -noconstraints to follow the trace beyond it.\n"
+}

@@ -21,7 +21,7 @@ not read or translated. Its test inputs are vendored under testdata/upstream/ wi
 
 ## Current status (summary)
 Compat: every mode passes except workers/liveness{,-view,-symmetry} (TLC's choice of
-counterexample cycle). goat beats everystate at 32 workers on every bench spec. Open: conform,
+counterexample cycle). goat beats everystate at 32 workers on every bench spec. Open:
 PlusCal, TLC fingerprints (dot node names, liveness cycle order), IOUtils serialization.
 
 ## Milestones
@@ -142,10 +142,15 @@ configurations; subexpression selectors and labels; selector error messages.
 Integers are still 64-bit except where everystate visibly wraps to 32 bits (Json numbers,
 choose overflow).
 
+## Conform (trace conformance)
+- `conform/` package + `goat conform` subcommand; corpus of 102 cases from
+  `tools/conform-cases.py` in `testdata/conform`, goldens in `testdata/golden/conform`:
+  204/204 (text, json). Follow-ups: library/MCP `conform_trace`, `-help` text.
+
 ## Next
 - Evaluator speed (closure compilation) to pull ahead of everystate on large specs.
 - Parameterized instances; TLC's liveness cycle order; periodic -lncheck; -simulate, -dump,
-  -tool, conform, PlusCal.
+  -tool, conform (all done); PlusCal.
 
 ## Evaluator pass (after M6)
 Method dispatch per node instead of a type switch; closed constant subexpressions evaluated once;

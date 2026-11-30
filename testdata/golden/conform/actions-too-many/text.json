@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Two: line 5 (observation 5 of 5) cannot be matched.\n\n  line 5: {\"action\":\"IncY\"}\n  last matched: line 4 (1 spec state consistent with the trace up to there)\n\nIncY cannot happen here: the spec does not allow it in the state the trace has reached.\nClosest step the spec allows:\n  IncX: gives the observed values, but it is a different action\nSteps the spec allows here:\n  IncX\n"
+}

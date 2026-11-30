@@ -387,10 +387,13 @@ func (s *Spec) InitStates(w *Worker, fn func(st []value.Value) bool) {
 type Action struct {
 	Name string // operator name, with arguments: Find(d1)
 	Op   string // operator name alone
-	Span ast.Span
-	Mod  string
-	node Node
-	env  *Env
+	// Args and Params are the arguments the operator was split with, and its parameter names.
+	Args   []value.Value
+	Params []string
+	Span   ast.Span
+	Mod    string
+	node   Node
+	env    *Env
 }
 
 // Location renders the action as TLC does in traces: "Name line 1, col 2 to line 3, col 4 of module M".
@@ -460,7 +463,17 @@ func (s *Spec) splitActions(n Node, env *Env, name, op, mod string, c *Ctx, out 
 				for i, v := range vals {
 					strs[i] = value.String(v)
 				}
+				before := len(*out)
 				s.splitActions(x.d.Body(), &Env{vals: vals}, x.d.Name+"("+strings.Join(strs, ", ")+")", x.d.Name, x.d.Module, c, out)
+				names := make([]string, len(x.d.Params))
+				for i, p := range x.d.Params {
+					names[i] = p.Name
+				}
+				for _, a := range (*out)[before:] {
+					if a.Args == nil {
+						a.Args, a.Params = vals, names
+					}
+				}
 				return
 			}
 		}

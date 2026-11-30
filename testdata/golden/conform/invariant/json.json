@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "{\"status\":\"invariant\",\"name\":\"YSmall\",\"message\":\"Invariant YSmall is violated by the recorded behaviour at line 4.\",\"line\":4,\"observations\":5,\"ignored\":0,\"matched\":4,\"candidates\":1,\"lastMatched\":{\"index\":4,\"line\":4,\"candidates\":1},\"vars\":[\"x\",\"y\"],\"behavior\":[{\"line\":1,\"action\":null,\"state\":{\"x\":\"0\",\"y\":\"0\"}},{\"line\":2,\"action\":\"IncX\",\"state\":{\"x\":\"1\",\"y\":\"0\"}},{\"line\":3,\"action\":\"IncY\",\"state\":{\"x\":\"1\",\"y\":\"1\"}},{\"line\":4,\"action\":\"IncY\",\"state\":{\"x\":\"1\",\"y\":\"2\"}}]}\n"
+}

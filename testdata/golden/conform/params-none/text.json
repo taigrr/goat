@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Procs: line 3 (observation 3 of 3) cannot be matched.\n\n  line 3: {\"action\":\"Start\"}\n  last matched: line 2 (1 spec state consistent with the trace up to there)\n\nStart cannot happen here: the spec does not allow it in the state the trace has reached.\nClosest step the spec allows:\n  Stop(p1): gives the observed values, but it is a different action\n  Stop(p2): gives the observed values, but it is a different action\nSteps the spec allows here:\n  Stop(p1)\n  Stop(p2)\nHint: The observation can be matched if 1 step went unlogged before it. If the log does not record every step, rerun with -hidden 1.\n"
+}

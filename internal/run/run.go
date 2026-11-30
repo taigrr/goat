@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/taigrr/goat/check"
+	"github.com/taigrr/goat/conform"
 	"github.com/taigrr/goat/tla/eval"
 	"github.com/taigrr/goat/tla/parser"
 	"github.com/taigrr/goat/tla/value"
@@ -450,4 +451,60 @@ func simulate(ctx context.Context, o Options, s *eval.Spec, out *bufio.Writer, f
 	}
 	finish()
 	return Outcome{Exit: ExitCode(res), Result: res, Spec: s}
+}
+
+// ConformOptions are the options of `goat conform`.
+type ConformOptions struct {
+	Spec, Config, Trace string
+	JSON                bool
+	Opts                conform.Options
+}
+
+// Conform checks a recorded trace against a specification, as `everystate conform` does.
+func Conform(o ConformOptions, w io.Writer) int {
+	mu.Lock()
+	defer mu.Unlock()
+	out := bufio.NewWriter(w)
+	defer out.Flush()
+	spec := o.Spec
+	if !strings.HasSuffix(spec, ".tla") {
+		spec += ".tla"
+	}
+	cfgPath := o.Config
+	if cfgPath == "" {
+		cfgPath = strings.TrimSuffix(spec, ".tla") + ".cfg"
+	}
+	fail := func(code int, kind, msg string) int {
+		if o.JSON {
+			out.Write(trace.SetupError(kind, msg))
+			out.WriteByte('\n')
+		} else {
+			fmt.Fprintln(out, "Error: "+msg)
+		}
+		return code
+	}
+	text, err := os.ReadFile(o.Trace)
+	if err != nil {
+		return fail(conform.ExitTrace, "trace", fmt.Sprintf("cannot read the trace %s", o.Trace))
+	}
+	cfgText, err := os.ReadFile(cfgPath)
+	if err != nil {
+		return fail(exitConfig, "config", fmt.Sprintf("The file %s does not exist.", cfgPath))
+	}
+	value.ResetIntern()
+	s, err := eval.Load(spec, string(cfgText))
+	if err != nil {
+		var le *eval.LoadError
+		if errors.As(err, &le) && le.Kind == "config" {
+			return fail(exitConfig, "config", le.Msg)
+		}
+		return fail(exitParse, "parse", err.Error())
+	}
+	r := conform.Check(s, string(text), o.Opts)
+	if o.JSON {
+		out.WriteString(r.JSON() + "\n")
+	} else {
+		r.Text(out)
+	}
+	return r.Exit
 }

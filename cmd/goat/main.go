@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/taigrr/goat/conform"
 	"github.com/taigrr/goat/internal/run"
 )
 
@@ -57,6 +58,9 @@ func main() {
 }
 
 func runCLI(args []string, out *bufio.Writer) int {
+	if len(args) > 0 && args[0] == "conform" {
+		return conformCLI(args[1:], out)
+	}
 	var o run.Options
 	for i := 0; i < len(args); i++ {
 		a := args[i]
@@ -175,4 +179,76 @@ func runCLI(args []string, out *bufio.Writer) int {
 	}
 	out.Flush()
 	return run.Run(context.Background(), o, os.Stdout).Exit
+}
+
+func conformCLI(args []string, out *bufio.Writer) int {
+	o := run.ConformOptions{Opts: conform.Options{Limit: 100000}}
+	num := func(i int, flag string) (int, bool) {
+		if i >= len(args) {
+			fmt.Fprintf(out, "Error: Error: expect an integer for %s option.\n", flag)
+			return 0, false
+		}
+		n, err := strconv.Atoi(args[i])
+		if err != nil || n < 0 {
+			fmt.Fprintf(out, "Error: Error: expect an integer for %s option.\n", flag)
+			return 0, false
+		}
+		return n, true
+	}
+	for i := 0; i < len(args); i++ {
+		switch a := args[i]; a {
+		case "-trace":
+			i++
+			if i >= len(args) {
+				fmt.Fprintln(out, "Error: Error: expect a file name for -trace option.")
+				return 1
+			}
+			o.Trace = args[i]
+		case "-config":
+			i++
+			if i >= len(args) {
+				fmt.Fprintln(out, "Error: Error: expect a file name for -config option.")
+				return 1
+			}
+			o.Config = args[i]
+		case "-hidden":
+			i++
+			n, ok := num(i, a)
+			if !ok {
+				return 1
+			}
+			o.Opts.Hidden = n
+		case "-limit":
+			i++
+			n, ok := num(i, a)
+			if !ok {
+				return 1
+			}
+			o.Opts.Limit = n
+		case "-stutter":
+			o.Opts.Stutter = true
+		case "-behavior":
+			o.Opts.Behavior = true
+		case "-noconstraints":
+			o.Opts.NoConstraints = true
+		case "-json":
+			o.JSON = true
+		case "-help", "-h", "--help":
+			fmt.Fprintln(out, "goat conform - check that a recorded run of the real system is a behaviour of the spec")
+			fmt.Fprintln(out, "\nUsage: goat conform [options] -trace TRACE SPEC[.tla]")
+			return 0
+		default:
+			if strings.HasPrefix(a, "-") {
+				fmt.Fprintf(out, "Error: Error: unrecognized option: %s\n", a)
+				return 1
+			}
+			o.Spec = a
+		}
+	}
+	if o.Spec == "" || o.Trace == "" {
+		fmt.Fprintln(out, "Usage: goat conform [options] -trace TRACE SPEC[.tla]")
+		return 1
+	}
+	out.Flush()
+	return run.Conform(o, os.Stdout)
 }

@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Charge: line 5 (observation 5 of 6) cannot be matched.\n\n  line 5: {\"action\":\"Handle\",\"state\":{\"charges\":1}}\n  last matched: line 4 (1 spec state consistent with the trace up to there)\n  before this step: charges = 1\n\nHandle can happen here, but it does not produce the observed values.\nClosest step the spec allows:\n  Handle: charges is 2 in the spec, 1 in the trace\nSteps the spec allows here, and the observed variables after each:\n  Send       charges = 1\n  Handle     charges = 2\n  LoseReply  charges = 1\n  Receive    charges = 1\n"
+}

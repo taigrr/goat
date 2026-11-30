@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 2: not valid JSON: expected ',' or '}' in a JSON object\n"
+}

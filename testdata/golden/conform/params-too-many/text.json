@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Procs: line 1 (observation 1 of 1) cannot be matched.\n\n  line 1: {\"action\":\"Start\",\"params\":[\"p1\",\"p2\"]}\n  last matched: none\n\nStart cannot happen here with these parameters; the spec allows it with (p1), (p2).\nClosest step the spec allows:\n  Start(p1): gives the observed values, but it is a different action\n  Start(p2): gives the observed values, but it is a different action\nSteps the spec allows here:\n  Start(p1)\n  Start(p2)\n"
+}

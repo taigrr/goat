@@ -1,0 +1,1 @@
+{"spec": "Types.tla", "cfg": "Types.cfg", "args": ["conform", "-trace", "t.jsonl"]}

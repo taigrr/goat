@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "{\"status\":\"trace-error\",\"message\":\"\\\"state\\\" must be a JSON object mapping variable names to values\",\"line\":1,\"observations\":0,\"ignored\":0,\"matched\":0,\"candidates\":0,\"lastMatched\":null}\n"
+}

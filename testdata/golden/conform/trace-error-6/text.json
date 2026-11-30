@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 1: \"state\" must be a JSON object mapping variable names to values\n"
+}

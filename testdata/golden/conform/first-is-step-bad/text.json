@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Two: line 1 (observation 1 of 1) cannot be matched.\n\n  line 1: {\"action\":\"IncX\",\"state\":{\"x\":2}}\n  last matched: none\n  before this step: x = 0\n\nIncX can happen here, but it does not produce the observed values.\nClosest step the spec allows:\n  IncX: x is 1 in the spec, 2 in the trace\nSteps the spec allows here, and the observed variables after each:\n  IncX  x = 1\n  IncY  x = 0\nHint: The observation can be matched if 1 step went unlogged before it. If the log does not record every step, rerun with -hidden 1.\n"
+}

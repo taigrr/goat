@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: trace line 2: \"z\" is not a variable of Two. Its variables are: x, y.\n"
+}

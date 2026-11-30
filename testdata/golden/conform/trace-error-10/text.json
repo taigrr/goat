@@ -1,0 +1,4 @@
+{
+ "exit": 21,
+ "stdout": "Error: the trace has no observations: none of its 1 entries has an \"action\" or a \"state\" key\n"
+}

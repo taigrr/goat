@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "Error: Trace does not conform to Types: line 1 (observation 1 of 1) cannot be matched.\n\n  line 1: {\"state\":{\"ifn\":{\"3\":6}}}\n  last matched: none\n\nNo initial state of the spec has the observed values.\nClosest initial state:\n  initial state: ifn is {\"3\":6,\"5\":10} in the spec, {\"3\":6} in the trace\n"
+}

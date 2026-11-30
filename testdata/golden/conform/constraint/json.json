@@ -1,0 +1,4 @@
+{
+ "exit": 20,
+ "stdout": "{\"status\":\"mismatch\",\"message\":\"No step the spec allows here produces the observed values.\",\"line\":3,\"observations\":3,\"ignored\":0,\"matched\":2,\"candidates\":1,\"failed\":{\"index\":3,\"line\":3,\"observation\":{\"state\":{\"x\":2}}},\"lastMatched\":{\"index\":2,\"line\":2,\"candidates\":1},\"before\":[{\"x\":1}],\"nearest\":[{\"action\":\"IncY\",\"differs\":[{\"var\":\"x\",\"observed\":2,\"expected\":1}]}],\"enabled\":[{\"action\":\"IncY\",\"produces\":{\"x\":1},\"matchesState\":false}],\"hints\":[\"1 matching state is outside the model's bound Bound (a CONSTRAINT in the configuration). Rerun with -noconstraints to follow the trace beyond it.\"]}\n"
+}

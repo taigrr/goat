@@ -1,0 +1,5 @@
+[
+  {"state": {"x": 0}},
+  {"action": "IncX"},
+  {"action": "IncX", "state": {"x": 3}}
+]
