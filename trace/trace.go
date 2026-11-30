@@ -72,8 +72,13 @@ func aliasText(s *eval.Spec, st, next []value.Value) (txt string) {
 
 // Behavior writes the states of a trace, "State n: <action>" each followed by a blank line.
 func Behavior(w io.Writer, s *eval.Spec, tr []check.Step) {
+	BehaviorInit(w, s, tr, "Initial predicate")
+}
+
+// BehaviorInit is Behavior with the label of the initial state given.
+func BehaviorInit(w io.Writer, s *eval.Spec, tr []check.Step, initLabel string) {
 	for i, st := range tr {
-		label := "Initial predicate"
+		label := initLabel
 		if st.Action != nil {
 			label = st.Action.Location()
 		}
@@ -247,9 +252,16 @@ func JSON(s *eval.Spec, r *check.Result) []byte {
 		b.WriteString(`,"message":`)
 		writeJSONString(&b, r.Message)
 	}
+	if r.Mode != "" {
+		b.WriteString(`,"mode":`)
+		writeJSONString(&b, r.Mode)
+	}
 	fmt.Fprintf(&b, `,"generated":%d,"distinct":%d,"queue":%d,"depth":%d`, r.Generated, r.Distinct, r.Queue, r.Depth)
 	if r.Status == check.StatusLiveness {
 		fmt.Fprintf(&b, `,"loopTo":%d`, r.LoopTo)
+	}
+	if r.Sim != nil {
+		fmt.Fprintf(&b, `,"traces":%d,"seed":%d,"aril":%d`, r.Sim.Traces, r.Sim.Seed, r.Sim.Aril)
 	}
 	if len(r.Trace) > 0 {
 		b.WriteString(`,"trace":[`)
@@ -302,4 +314,45 @@ func SetupError(kind, msg string) []byte {
 	writeJSONString(&b, msg)
 	b.WriteByte('}')
 	return b.Bytes()
+}
+
+// SimText writes the error part of a simulation's output.
+func SimText(w io.Writer, s *eval.Spec, r *check.Result, initLabel string) {
+	switch r.Status {
+	case check.StatusInvariant:
+		fmt.Fprintf(w, "Error: Invariant %s is violated.\n", r.Name)
+	case check.StatusDeadlock:
+		fmt.Fprintln(w, "Error: Deadlock reached.")
+	case check.StatusActionProperty:
+		fmt.Fprintf(w, "Error: Action property %s is violated.\n", r.Name)
+	case check.StatusLiveness:
+		fmt.Fprintln(w, "Error: Temporal properties were violated.")
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, "Error: The following behavior constitutes a counter-example:")
+		fmt.Fprintln(w)
+		var states []check.Step
+		var loop *check.Step
+		for i := range r.Trace {
+			if r.Trace[i].Loop {
+				loop = &r.Trace[i]
+			} else {
+				states = append(states, r.Trace[i])
+			}
+		}
+		BehaviorInit(w, s, states, initLabel)
+		if loop != nil {
+			label := "Stuttering"
+			if loop.Action != nil {
+				label = loop.Action.Location()
+			}
+			fmt.Fprintf(w, "Back to state %d: <%s>\n\n", r.LoopTo+1, label)
+		} else {
+			fmt.Fprintf(w, "State %d: Stuttering\n", len(states)+1)
+		}
+		return
+	default:
+		fmt.Fprintf(w, "Error: %s\n", r.Message)
+	}
+	fmt.Fprintln(w, "Error: The behavior up to this point is:")
+	BehaviorInit(w, s, r.Trace, initLabel)
 }

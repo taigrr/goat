@@ -46,6 +46,12 @@ type Options struct {
 	NoDeadlock bool
 	JSON       bool
 	Workers    int
+	// Simulate generates random behaviours instead of exploring all states.
+	Simulate   bool
+	Num        int64
+	Depth      int
+	Seed, Aril int64
+	SeedSet    bool
 	// Progress, if set, receives statistics during the search.
 	Progress func(check.Stats)
 }
@@ -103,7 +109,15 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		if workers != 1 {
 			w = "workers"
 		}
-		fmt.Fprintf(out, "Running breadth-first search Model-Checking with fp 0 and seed 0 with %d %s on %d cores with 0MB heap and 0MB offheap memory (goat %s, Go, ShardedFPSet, MemStateQueue).\n", workers, w, runtime.NumCPU(), Version)
+		if o.Simulate {
+			if !o.SeedSet {
+				o.Seed = time.Now().UnixNano() & (1<<53 - 1)
+				o.SeedSet = true
+			}
+			fmt.Fprintf(out, "Running Random Simulation with seed %d with %d %s on %d cores with 0MB heap and 0MB offheap memory (goat %s).\n", o.Seed, workers, w, runtime.NumCPU(), Version)
+		} else {
+			fmt.Fprintf(out, "Running breadth-first search Model-Checking with fp 0 and seed 0 with %d %s on %d cores with 0MB heap and 0MB offheap memory (goat %s, Go, ShardedFPSet, MemStateQueue).\n", workers, w, runtime.NumCPU(), Version)
+		}
 		fmt.Fprintf(out, "Parsing file %s\n", abs)
 	}
 	cfgText, err := os.ReadFile(cfgPath)
@@ -164,6 +178,9 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		for range s.Temporal {
 			fmt.Fprintln(out, "Implied-temporal checking--satisfiability problem has 1 branches.")
 		}
+	}
+	if o.Simulate {
+		return simulate(ctx, o, s, out, finish)
 	}
 	computing := false
 	printComputing := func() {
@@ -326,4 +343,55 @@ func Locked(f func()) {
 	defer mu.Unlock()
 	value.ResetIntern()
 	f()
+}
+
+func simulate(ctx context.Context, o Options, s *eval.Spec, out *bufio.Writer, finish func()) Outcome {
+	text := !o.JSON
+	if !o.SeedSet {
+		o.Seed = time.Now().UnixNano() & (1<<53 - 1)
+	}
+	num := o.Num
+	if num == 0 && o.JSON {
+		num = 1000
+	}
+	opts := check.SimOptions{Num: num, Depth: o.Depth, Seed: o.Seed, Aril: o.Aril, NoDeadlock: o.NoDeadlock}
+	if text {
+		opts.OnInitDone = func(n int64) {
+			fmt.Fprintf(out, "Computed %d initial states...\n", n)
+			fmt.Fprintln(out, trace.InitLine(n))
+		}
+	}
+	res, sim, err := check.Simulate(ctx, s, opts)
+	if err != nil {
+		fmt.Fprintf(out, "Error: %v\n", err)
+		return Outcome{Exit: exitError, Spec: s}
+	}
+	if o.JSON {
+		out.Write(trace.JSON(s, res))
+		out.WriteByte('\n')
+		return Outcome{Exit: ExitCode(res), Result: res, Spec: s}
+	}
+	stats := func() {
+		fmt.Fprintf(out, "Progress: %d states checked, %d traces generated (trace length: mean=%d, var(x)=%d, sd=%d)\n",
+			sim.States, sim.Traces, sim.MeanLen, sim.VarLen, sim.StdDevLen)
+	}
+	tail := func() {
+		fmt.Fprintf(out, "The number of states generated: %d\n", sim.States)
+		fmt.Fprintf(out, "Simulation using seed %d and aril %d\n", sim.Seed, sim.Aril)
+	}
+	if res.Status == check.StatusOK {
+		stats()
+		tail()
+	} else {
+		initLabel := "Initial predicate"
+		if name, sp, ok := s.InitLocation(); ok {
+			initLabel = name + " " + eval.SpanString(sp, s.Name)
+		}
+		r := *res
+		trace.SimText(out, s, &r, initLabel)
+		tail()
+		stats()
+	}
+	finish()
+	return Outcome{Exit: ExitCode(res), Result: res, Spec: s}
 }

@@ -79,6 +79,9 @@ type Result struct {
 	InitDone bool
 	// LiveChecked reports that temporal properties were checked on the state graph.
 	LiveChecked bool
+	// Mode is "simulate" for a random simulation; Sim holds its statistics.
+	Mode string
+	Sim  *SimStats
 }
 
 type stateRec struct {

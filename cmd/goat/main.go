@@ -29,9 +29,9 @@ func usage(w *bufio.Writer) {
 }
 
 // options of TLC that take a value and do not change the result
-var ignoredWithArg = map[string]bool{"-fp": true, "-metadir": true, "-seed": true, "-aril": true, "-coverage": true,
+var ignoredWithArg = map[string]bool{"-fp": true, "-metadir": true, "-coverage": true,
 	"-checkpoint": true, "-maxSetSize": true, "-fpmem": true, "-fpbits": true, "-recover": true, "-userFile": true,
-	"-dfid": true, "-lncheck": true, "-depth": true}
+	"-dfid": true, "-lncheck": true}
 var ignored = map[string]bool{"-cleanup": true, "-terse": true, "-nowarning": true, "-tool": true, "-gzip": true,
 	"-modelcheck": true, "-noTE": true, "-debug": true, "-generateSpecTE": true}
 
@@ -73,6 +73,40 @@ func runCLI(args []string, out *bufio.Writer) int {
 			o.Config = args[i]
 		case a == "-deadlock":
 			o.NoDeadlock = true
+		case a == "-simulate":
+			o.Simulate = true
+			if i+1 < len(args) && (strings.HasPrefix(args[i+1], "num=") || strings.HasPrefix(args[i+1], "file=")) {
+				i++
+				for _, kv := range strings.Split(args[i], ",") {
+					if v, ok := strings.CutPrefix(kv, "num="); ok {
+						n, err := strconv.ParseInt(v, 10, 64)
+						if err != nil || n < 1 {
+							fmt.Fprintln(out, "Error: Error: num= expects a positive integer.")
+							return 1
+						}
+						o.Num = n
+					}
+				}
+			}
+		case a == "-depth" || a == "-seed" || a == "-aril":
+			if i+1 >= len(args) {
+				fmt.Fprintf(out, "Error: Error: expect an integer for %s option.\n", a)
+				return 1
+			}
+			i++
+			n, err := strconv.ParseInt(args[i], 10, 64)
+			if err != nil {
+				fmt.Fprintf(out, "Error: Error: expect an integer for %s option.\n", a)
+				return 1
+			}
+			switch a {
+			case "-depth":
+				o.Depth = int(n)
+			case "-seed":
+				o.Seed, o.SeedSet = n, true
+			case "-aril":
+				o.Aril = n
+			}
 		case a == "-json":
 			o.JSON = true
 		case a == "-workers":

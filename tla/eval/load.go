@@ -967,3 +967,14 @@ func (s *Spec) OrderDependent() bool {
 	}
 	return false
 }
+
+// InitLocation names the initial predicate and locates its body (for simulation traces).
+func (s *Spec) InitLocation() (string, ast.Span, bool) {
+	if d, ok := s.Init.(*nDef); ok && d.d.opDef != nil {
+		return d.d.Name, d.d.BodySpan, true
+	}
+	if s.Init == nil {
+		return "", ast.Span{}, false
+	}
+	return "Init", s.Init.span(), true
+}
