@@ -138,7 +138,11 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		fmt.Fprintln(out, line)
 	})
 	for _, a := range s.Assumes {
+		t0 := time.Now()
 		res := checkAssume(s, a)
+		if os.Getenv("EVERYSTATE_GO_ASSUMETIME") != "" {
+			fmt.Fprintf(os.Stderr, "%v %s\n", time.Since(t0), eval.SpanString(a.Span, a.Mod))
+		}
 		if res == "" {
 			continue
 		}

@@ -140,41 +140,21 @@ func init() {
 		if err != nil {
 			value.Fail("The third argument of ChiSquare should be a number as a string.")
 		}
+		var se, sa float64
+		for i := range exp {
+			se += float64(argInt(exp[i], 0, "ChiSquare"))
+			sa += float64(argInt(act[i], 1, "ChiSquare"))
+		}
 		var chi float64
 		for i := range exp {
-			e, a := float64(argInt(exp[i], 0, "ChiSquare")), float64(argInt(act[i], 1, "ChiSquare"))
+			// the expected counts are rescaled to the observed total
+			e := float64(argInt(exp[i], 0, "ChiSquare")) * sa / se
+			a := float64(argInt(act[i], 1, "ChiSquare"))
 			chi += (a - e) * (a - e) / e
 		}
 		return value.Bool(chi2Survival(chi, len(exp)-1) >= alpha)
 	}})
-	override("UndirectedGraphs", "SimplePath", fn1(func(_ *Ctx, g value.Value) value.Value {
-		nodes, edges := graphParts(g)
-		var out []value.Value
-		var rec func(path []value.Value)
-		rec = func(path []value.Value) {
-			out = append(out, &value.Tuple{Elems: append([]value.Value(nil), path...)})
-			last := path[len(path)-1]
-			for _, n := range nodes {
-				if inPath(path, n) || !value.Member(value.NewSet([]value.Value{last, n}), edges) {
-					continue
-				}
-				rec(append(path, n))
-			}
-		}
-		for _, n := range nodes {
-			rec([]value.Value{n})
-		}
-		return value.NewSet(out)
-	}))
-}
 
-func graphParts(g value.Value) ([]value.Value, value.Value) {
-	n, ok1 := value.Apply(g, value.Intern("node"))
-	e, ok2 := value.Apply(g, value.Intern("edge"))
-	if !ok1 || !ok2 {
-		value.Fail("The argument should be a graph [node |-> ..., edge |-> ...], but instead it is:\n%s", value.String(g))
-	}
-	return value.Enumerate(n).Elems, e
 }
 
 func inPath(path []value.Value, n value.Value) bool {
@@ -184,48 +164,4 @@ func inPath(path []value.Value, n value.Value) bool {
 		}
 	}
 	return false
-}
-
-// reachable lists the nodes connected to m (undirected edges given as sets {a, b}).
-func reachable(m value.Value, nodes []value.Value, edges value.Value) []value.Value {
-	seen := []value.Value{m}
-	for i := 0; i < len(seen); i++ {
-		for _, n := range nodes {
-			if !inPath(seen, n) && value.Member(value.NewSet([]value.Value{seen[i], n}), edges) {
-				seen = append(seen, n)
-			}
-		}
-	}
-	return seen
-}
-
-func init() {
-	override("UndirectedGraphs", "AreConnectedIn", builtin{arity: 3, fn: func(c *Ctx, env *Env, args []Node) value.Value {
-		m, n := eval(args[0], env, c), eval(args[1], env, c)
-		nodes, edges := graphParts(eval(args[2], env, c))
-		if !inPath(nodes, m) || !inPath(nodes, n) {
-			return value.Bool(false)
-		}
-		return value.Bool(inPath(reachable(m, nodes, edges), n))
-	}})
-	cc := func(g value.Value) value.Value {
-		nodes, edges := graphParts(g)
-		var comps []value.Value
-		var done []value.Value
-		for _, n := range nodes {
-			if inPath(done, n) {
-				continue
-			}
-			r := reachable(n, nodes, edges)
-			done = append(done, r...)
-			comps = append(comps, value.NewSet(append([]value.Value(nil), r...)))
-		}
-		return value.NewSet(comps)
-	}
-	override("UndirectedGraphs", "ConnectedComponents", fn1(func(_ *Ctx, g value.Value) value.Value { return cc(g) }))
-	override("UndirectedGraphs", "IsStronglyConnected", fn1(func(_ *Ctx, g value.Value) value.Value {
-		n, _ := value.Apply(g, value.Intern("node"))
-		comps := value.Enumerate(cc(g)).Elems
-		return value.Bool(len(comps) == 1 && value.Equal(comps[0], n) || len(comps) == 0 && value.Cardinality(n) == 0)
-	}))
 }

@@ -183,6 +183,15 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 	case *nLet:
 		g.run(x.body, letFrame(x, env), k)
 		return
+	case *nSelect:
+		if x.missing == 0 {
+			vals := make([]value.Value, len(x.args))
+			for i, a := range x.args {
+				vals[i] = argValue(a, env, g.c)
+			}
+			g.run(x.body, &Env{vals: vals}, k)
+			return
+		}
 	case *nLabel:
 		g.run(x.x, env, k)
 		return

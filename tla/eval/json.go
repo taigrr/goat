@@ -101,11 +101,12 @@ func fromJSON(x any) value.Value {
 	case bool:
 		return value.Bool(t)
 	case json.Number:
+		// TLC's integers have 32 bits: larger numbers wrap
 		if n, err := t.Int64(); err == nil {
-			return value.Int(n)
+			return value.Int(int64(int32(n)))
 		}
 		f, _ := t.Float64()
-		return value.Int(int64(f))
+		return value.Int(int64(int32(int64(f))))
 	case string:
 		return value.Intern(t)
 	case []any:
@@ -152,9 +153,14 @@ func (s *Spec) path(v value.Value, i int, op string) string {
 
 func init() {
 	jsonMod := map[string]builtin{
-		"ToJson":       fn1(func(_ *Ctx, v value.Value) value.Value { return value.Intern(jsonString(v)) }),
-		"ToJsonArray":  fn1(func(_ *Ctx, v value.Value) value.Value { return value.Intern(jsonString(v)) }),
-		"ToJsonObject": fn1(func(_ *Ctx, v value.Value) value.Value { return value.Intern(jsonString(v)) }),
+		"ToJson":      fn1(func(_ *Ctx, v value.Value) value.Value { return value.Intern(jsonString(v)) }),
+		"ToJsonArray": fn1(func(_ *Ctx, v value.Value) value.Value { return value.Intern(jsonString(v)) }),
+		"ToJsonObject": fn1(func(_ *Ctx, v value.Value) value.Value {
+			if t, ok := value.Strict(v).(*value.Tuple); ok && len(t.Elems) == 0 {
+				return value.Intern("{}")
+			}
+			return value.Intern(jsonString(v))
+		}),
 		"JsonSerialize": fn2(func(c *Ctx, f, v value.Value) value.Value {
 			v = value.Strict(v)
 			switch v.(type) {

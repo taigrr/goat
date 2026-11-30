@@ -767,6 +767,13 @@ func (cs *compScope) qualified(q *ast.Qualified) Node {
 			}
 			return cs.symRef(s, el.Name, q.Span, args)
 		}
+		if s.kind == symDef && s.def.builtin == nil {
+			var args []Node
+			if el.Args != nil {
+				args = cs.args(el.Args)
+			}
+			return cs.selectFrom(s.def, args, q.Path[i+1:], q.Span)
+		}
 		if s.kind != symInstance {
 			cfail(q.Span, "subexpression selectors are not supported: %s", ast.String(q))
 		}

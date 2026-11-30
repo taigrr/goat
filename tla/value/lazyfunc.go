@@ -9,16 +9,35 @@ type LazyFunc struct {
 	Fn   func(Value) Value
 	mu   sync.Mutex
 	full Value
+	memo map[uint64][]memoEntry
 }
+
+type memoEntry struct{ k, v Value }
 
 func (*LazyFunc) Kind() Kind { return KFunc }
 
-// Apply evaluates f[x].
+// Apply evaluates f[x]; values are computed once (recursive definitions depend on it).
 func (f *LazyFunc) Apply(x Value) (Value, bool) {
 	if !Member(x, f.Dom) {
 		return nil, false
 	}
-	return f.Fn(x), true
+	h := FP(x)
+	f.mu.Lock()
+	for _, e := range f.memo[h] {
+		if Equal(e.k, x) {
+			f.mu.Unlock()
+			return e.v, true
+		}
+	}
+	f.mu.Unlock()
+	v := f.Fn(x)
+	f.mu.Lock()
+	if f.memo == nil {
+		f.memo = map[uint64][]memoEntry{}
+	}
+	f.memo[h] = append(f.memo[h], memoEntry{x, v})
+	f.mu.Unlock()
+	return v, true
 }
 
 // Force computes the whole function.

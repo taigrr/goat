@@ -49,17 +49,10 @@ func opArg(c *Ctx, env *Env, n Node, i int, op string) *value.OpVal {
 }
 
 func argFcn(v value.Value, i int, op string) value.Value {
-	v = value.Strict(v)
 	if !value.IsFcn(v) {
 		value.Fail("The %s argument of %s should be a function, but instead it is:\n%s", ordinals[i], op, value.String(v))
 	}
 	return v
-}
-
-// firstElement is CHOOSE x \in s : TRUE.
-func firstElement(s value.Value) value.Value {
-	es := value.Enumerate(s).Elems
-	return es[0]
 }
 
 // mapThenFold implements MapThenFoldSet: op(f(x1), op(f(x2), ... op(f(xn), base))) where
@@ -139,7 +132,7 @@ func init() {
 		}
 		keys, counts := value.FcnParts(b)
 		for i, n := range counts {
-			if k, ok := n.(value.Int); !ok || k < 0 {
+			if k, ok := n.(value.Int); !ok || k <= 0 {
 				value.Fail("Applying FoldBag to the following value,\nwhich is not an element of Nat:\n%s (in: %s:>%s)", value.String(n), value.String(keys[i]), value.String(n))
 			}
 		}

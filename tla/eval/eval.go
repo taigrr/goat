@@ -297,6 +297,8 @@ func eval(n Node, env *Env, c *Ctx) value.Value {
 		return recFunc(x.d, c)
 	case *nLetFunc:
 		return letFunc(x, env, c)
+	case *nSelect:
+		return evalSelect(x, env, c)
 	case *nTemporal, *nFair:
 		value.Fail("TLC cannot evaluate the temporal formula here.")
 	}
@@ -519,6 +521,14 @@ func boundValue(b cBound, e *Env) value.Value {
 func funcCons(bs []cBound, body Node, env *Env, c *Ctx) value.Value {
 	var keys, vals []value.Value
 	single := len(bs) == 1 && len(bs[0].names) == 1 && !bs[0].tuple
+	if single && bs[0].set != nil {
+		if dom := eval(bs[0].set, env, c); !isEnumerable(dom) {
+			// a function over an infinite domain stays lazy
+			lf := &value.LazyFunc{Dom: dom}
+			lf.Fn = func(k value.Value) value.Value { return eval(body, push(env, k), c) }
+			return lf
+		}
+	}
 	forBindings(bs, env, c, func(e *Env) bool {
 		if single {
 			keys = append(keys, e.vals[0])
