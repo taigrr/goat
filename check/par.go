@@ -120,6 +120,14 @@ func newFPSet() *fpSet {
 	return s
 }
 
+func (s *fpSet) get(fp uint64) (int32, bool) {
+	sh := &s.shards[fp>>56]
+	sh.mu.RLock()
+	v, ok := sh.m[fp]
+	sh.mu.RUnlock()
+	return v, ok
+}
+
 func (s *fpSet) has(fp uint64) bool {
 	sh := &s.shards[fp>>56]
 	sh.mu.RLock()
@@ -367,11 +375,13 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 			if sc.excluded {
 				continue
 			}
-			if sc.known || p.seen.has(sc.fp) {
+			if old, dup := p.seen.get(sc.fp); dup {
+				c.recordEdge(i, old, sc.ai)
 				c.replayAction(sc, i)
 				continue
 			}
 			idx := c.addState(sc.enc, i, sc.ai, it.level+1)
+			c.recordEdge(i, idx, sc.ai)
 			p.seen.put(sc.fp, idx)
 			newCount++
 			if int64(it.level+1) > c.depth {
@@ -399,9 +409,7 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 	if os.Getenv("EVERYSTATE_GO_PARDEBUG") != "" {
 		fmt.Fprintf(os.Stderr, "par: waited %v, fallbacks %d, total %v\n", waited, fallbacks, time.Since(start))
 	}
-	res := &Result{Status: StatusOK, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
-	res.OutAvg, res.OutMin, res.OutMax, res.OutP95 = outdegree(c.outdeg)
-	return res, nil
+	return c.finish(), nil
 }
 
 func (c *checker) replayAction(sc succ, from int32) {

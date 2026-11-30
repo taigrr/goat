@@ -31,6 +31,9 @@ type Options struct {
 	NoDeadlock bool
 	// Progress, if set, is called periodically with the statistics so far.
 	Progress func(Stats)
+	// OnLiveness, if set, is called before temporal properties are checked on the complete
+	// state graph.
+	OnLiveness func(Stats)
 	// OnInitDone, if set, is called when the initial states have been computed.
 	OnInitDone func(distinct int64)
 }
@@ -47,6 +50,8 @@ type Stats struct {
 type Step struct {
 	Action *eval.Action
 	State  []value.Value
+	// Loop marks the closing step of a liveness counterexample (back to Result.LoopTo).
+	Loop bool
 }
 
 // Result is the outcome of a check.
@@ -71,6 +76,8 @@ type Result struct {
 	InitStates int64
 	// InitDone reports whether initial states were computed completely.
 	InitDone bool
+	// LiveChecked reports that temporal properties were checked on the state graph.
+	LiveChecked bool
 }
 
 type stateRec struct {
@@ -96,6 +103,12 @@ type checker struct {
 	initCnt  int64
 	initDone bool
 	invs     []eval.Pred
+
+	live      bool
+	otf       []*onTheFly
+	edges     []liveEdge
+	edgeStart []int64
+	edgeCnt   []int32
 }
 
 // checkActions checks the implied actions ([][A]_v properties) on a step.
@@ -230,6 +243,8 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		}
 	}()
 	deadlock := s.CheckDeadlock && !opts.NoDeadlock
+	c.live = len(s.Temporal) > 0
+	c.setupOnTheFly()
 	c.invs = append(append([]eval.Pred(nil), s.Invariants...), s.ImpliedInvariants...)
 
 	// initial states
@@ -275,7 +290,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		opts.OnInitDone(c.initCnt)
 	}
 
-	if opts.Workers > 1 && !orderDependent(s) {
+	if opts.Workers > 1 && !orderDependent(s) && len(c.otf) == 0 {
 		return c.runParallel(ctx, deadlock)
 	}
 	for c.qhead < len(c.queue) {
@@ -320,12 +335,14 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 						}
 					}
 					enc, f := c.encode(next)
-					if _, dup := c.seen[f]; dup {
+					if old, dup := c.seen[f]; dup {
+						c.recordEdge(i, old, int32(ai))
 						c.checkActions(curVals, next, i, ai)
 						return true
 					}
 					idx := c.addState(enc, i, int32(ai), cur.level+1)
 					c.seen[f] = idx
+					c.recordEdge(i, idx, int32(ai))
 					newCount++
 					if int64(cur.level+1) > c.depth {
 						c.depth = int64(cur.level + 1)
@@ -346,10 +363,11 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		if succ == 0 && deadlock {
 			c.stop(&Result{Status: StatusDeadlock, Trace: c.trace(i)})
 		}
+		if len(c.otf) > 0 {
+			c.otfExpanded(i)
+		}
 	}
-	res = &Result{Status: StatusOK, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
-	res.OutAvg, res.OutMin, res.OutMax, res.OutP95 = outdegree(c.outdeg)
-	return res, nil
+	return c.finish(), nil
 }
 
 func boolVal(v value.Value) bool {

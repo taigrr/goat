@@ -217,6 +217,11 @@ func check1(o options, out *bufio.Writer) int {
 		}
 		return exitAssumption
 	}
+	if text {
+		for range s.Temporal {
+			fmt.Fprintln(out, "Implied-temporal checking--satisfiability problem has 1 branches.")
+		}
+	}
 	computing := false
 	printComputing := func() {
 		if text && !computing {
@@ -227,6 +232,11 @@ func check1(o options, out *bufio.Writer) int {
 	opts := check.Options{Workers: o.workers, NoDeadlock: o.noDeadlock}
 	if text {
 		opts.OnInitDone = func(n int64) { printComputing(); fmt.Fprintln(out, trace.InitLine(n)) }
+		opts.OnLiveness = func(st check.Stats) {
+			fmt.Fprintf(out, "Progress(%d) at %s: %s states generated, %s distinct states found, %s states left on queue.\n",
+				st.Depth, now(), commas(st.Generated), commas(st.Distinct), commas(st.Queue))
+			fmt.Fprintf(out, "Checking temporal properties for the complete state space with %d total distinct states at (%s)\n", st.Distinct, now())
+		}
 	}
 	res, err := check.Check(context.Background(), s, opts)
 	if err != nil {
@@ -274,7 +284,12 @@ func exitCode(r *check.Result) int {
 		return exitSafety
 	case check.StatusDeadlock:
 		return exitDeadlock
-	case check.StatusLiveness, check.StatusActionProperty:
+	case check.StatusLiveness:
+		if !r.LiveChecked {
+			return exitSafety
+		}
+		return exitLiveness
+	case check.StatusActionProperty:
 		return exitLiveness
 	case check.StatusIncomplete:
 		return exitIncomplete
@@ -339,4 +354,24 @@ func duration(d time.Duration) string {
 		return fmt.Sprintf("%02dmin %02ds", s/60, s%60)
 	}
 	return fmt.Sprintf("%02dh %02dmin", s/3600, (s%3600)/60)
+}
+
+// commas formats n as Java's %,d.
+func commas(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	neg := strings.HasPrefix(s, "-")
+	if neg {
+		s = s[1:]
+	}
+	var out []byte
+	for i := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, s[i])
+	}
+	if neg {
+		return "-" + string(out)
+	}
+	return string(out)
 }

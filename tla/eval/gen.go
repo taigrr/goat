@@ -173,6 +173,14 @@ func (g *gen) run(n Node, env *Env, k func()) {
 			g.unchanged(x.sub, env, k)
 			return
 		}
+		if !g.init {
+			g.run(x.action, env, func() {
+				if subChanged(x.sub, env, g.c) {
+					k()
+				}
+			})
+			return
+		}
 	}
 	if evalBool(n, env, g.c) {
 		k()
@@ -460,4 +468,17 @@ func enabled(n Node, env *Env, c *Ctx) bool {
 		g.stop = true
 	})
 	return found
+}
+
+// subChanged reports v' # v for a subscript, treating unassigned primed variables as changed.
+func subChanged(sub Node, env *Env, c *Ctx) (changed bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, ok := r.(*value.Error); !ok {
+				panic(r)
+			}
+			changed = true
+		}
+	}()
+	return !value.Equal(eval(sub, env, c), eval(sub, env, c.primed()))
 }

@@ -133,8 +133,43 @@ func CollisionProbability(r *check.Result) string {
 // Text writes the result part of TLC's output (after "Computing initial states...").
 func Text(w io.Writer, s *eval.Spec, r *check.Result) {
 	initLine := func() {}
+	finishedLive := func() {
+		if r.LiveChecked {
+			fmt.Fprintf(w, "Finished checking temporal properties in 00s at %s\n", Now())
+		}
+	}
 	switch r.Status {
+	case check.StatusLiveness:
+		fmt.Fprintln(w, "Error: Temporal properties were violated.")
+		fmt.Fprintln(w)
+		fmt.Fprintln(w, "Error: The following behavior constitutes a counter-example:")
+		fmt.Fprintln(w)
+		var states []check.Step
+		var loop *check.Step
+		for i := range r.Trace {
+			if r.Trace[i].Loop {
+				loop = &r.Trace[i]
+			} else {
+				states = append(states, r.Trace[i])
+			}
+		}
+		Behavior(w, s, states)
+		if loop != nil {
+			label := "Stuttering"
+			if loop.Action != nil {
+				label = loop.Action.Location()
+			}
+			fmt.Fprintf(w, "Back to state %d: <%s>\n\n", r.LoopTo+1, label)
+		} else if r.LiveChecked {
+			fmt.Fprintf(w, "State %d: Stuttering\n", len(states)+1)
+		}
+		finishedLive()
+		fmt.Fprintf(w, "%d states generated, %d distinct states found, %d states left on queue.\n", r.Generated, r.Distinct, r.Queue)
+		if !r.LiveChecked {
+			fmt.Fprintf(w, "The depth of the complete state graph search is %d.\n", r.Depth)
+		}
 	case check.StatusOK:
+		finishedLive()
 		initLine()
 		fmt.Fprintln(w, "Model checking completed. No error has been found.")
 		fmt.Fprintln(w, "  Estimates of the probability that TLC did not check all reachable states")
@@ -215,10 +250,15 @@ func JSON(s *eval.Spec, r *check.Result) []byte {
 	}
 	if len(r.Trace) > 0 {
 		b.WriteString(`,"trace":[`)
-		for i, st := range r.Trace {
-			if i > 0 {
+		first := true
+		for _, st := range r.Trace {
+			if st.Loop {
+				continue
+			}
+			if !first {
 				b.WriteByte(',')
 			}
+			first = false
 			b.WriteString(`{"action":`)
 			if st.Action == nil {
 				b.WriteString("null")
