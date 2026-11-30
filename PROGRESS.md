@@ -19,7 +19,7 @@ not read or translated. Its test inputs are vendored under testdata/upstream/ wi
 - [x] M3 parallel BFS, deterministic traces, benchmarks (bench/bench.py)
 - [x] M4 liveness and fairness
 - [x] M5 MCP server, library API, docs
-- [ ] M6 coverage toward >=95% parity
+- [x] M6 coverage toward >=95% parity (222/230 = 96.5%)
 
 ## Baseline (M0)
 Oracle: everystate 0.4.2 (/tmp/research-everystate/target/release/everystate).
@@ -103,3 +103,34 @@ Above ~8 workers the committer and spinning workers limit scaling.
 - MCP: cmd/everystate-mcp (official go-sdk v1.8.0): check_spec, parse_spec, validate_spec; tested
   with in-memory transports. Only this binary pulls the SDK.
 - README rewritten; examples/library.
+
+## M6 (coverage)
+Compat (text + json, 230 runs): **222/230 (96.5%)**; with -workers 8 modes the same cases pass.
+| group | pass |
+|---|---|
+| local (DocQueue etc.) | 8/8 |
+| examples, cli, misc | 8/8 |
+| regress | 78/80 |
+| liveness | 40/40 |
+| community + community-official | 42/42 |
+| workers | 46/52 |
+
+Remaining diffs (all 8):
+- regress/labels-and-subexpression-selectors (text, json): needs parameterized instances
+  (`P(n) == INSTANCE M WITH c <- n`, `P(4)!Sum(..)`, `P!Sum!@`), not implemented.
+- workers/liveness, liveness-view, liveness-symmetry (text, json): verdict, state counts and the
+  loop index match, but TLC prints a longer cycle; its cycle-construction order is not reproduced.
+
+Done in M6: embedded CommunityModules (stdlib/community, MIT notice), native TLCExt, Bags and
+overrides for the operators TLC implements in Java (Folds/FiniteSetsExt/Functions/BagsExt/
+SequencesExt folds and helpers, Json, CSV, Statistics.ChiSquare with commons-math rescaling,
+Graphs/UndirectedGraphs, VectorClocks, Combinatorics), with the error messages the fixtures pin
+down; lazy sets/functions over infinite domains; memoized recursive functions; assumption-only
+configurations; subexpression selectors and labels; selector error messages.
+Integers are still 64-bit except where everystate visibly wraps to 32 bits (Json numbers,
+choose overflow).
+
+## Next
+- Evaluator speed (closure compilation) to pull ahead of everystate on large specs.
+- Parameterized instances; TLC's liveness cycle order; periodic -lncheck; -simulate, -dump,
+  -tool, conform, PlusCal.

@@ -112,10 +112,11 @@ bin/compat -bin bin/everystate -modes text,json,text-w8,json-w32 -run liveness
 ```
 
 The corpus (`testdata/upstream`: everystate's test inputs under their MIT license, plus
-`testdata/local`) has 115 cases; current parity is in PROGRESS.md. Not implemented yet: the
-community modules (FiniteSetsExt, Folds, Functions, SequencesExt, Graphs, Json, CSV, IOUtils,
-...), subexpression selectors and labels (`F!1`, `F!lab`), `-simulate`, `-dump`, `-tool`,
-`conform`, PlusCal, periodic liveness checking (`-lncheck`).
+`testdata/local`) has 115 cases, 230 runs in text and JSON: **222 match (96.5%)**, the same with
+`-workers 8`. The remaining differences are listed in PROGRESS.md. The TLA+ community modules
+are embedded (`stdlib/community`, MIT) with native versions of the operators TLC implements in
+Java. Not implemented yet: parameterized instances, `-simulate`, `-dump`, `-tool`, `conform`,
+PlusCal, periodic liveness checking (`-lncheck`), IOUtils' Java serialization.
 
 Known differences: for some liveness violations the cycle printed is a different (valid) cycle
 than TLC's; the banner names everystate-go.
@@ -133,7 +134,8 @@ than TLC's; the banner names everystate-go.
 
 ## License
 
-0BSD (see LICENSE). This is a clean-room reimplementation, written from the TLA+ language
+0BSD (see LICENSE), except `stdlib/community/` (the TLA+ CommunityModules, MIT, see
+`stdlib/community/LICENSE`). This is a clean-room reimplementation, written from the TLA+ language
 definition and the observed behaviour of the everystate and TLC binaries; everystate's source
 code was not used. The test inputs under `testdata/upstream/` come from everystate and remain under
 their MIT license (`testdata/upstream/LICENSE`).
