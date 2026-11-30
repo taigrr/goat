@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"runtime/pprof"
 	"strconv"
 	"strings"
 	"time"
@@ -65,9 +66,17 @@ var ignored = map[string]bool{"-cleanup": true, "-terse": true, "-nowarning": tr
 	"-modelcheck": true, "-noTE": true, "-debug": true, "-generateSpecTE": true}
 
 func main() {
+	if pf := os.Getenv("EVERYSTATE_GO_CPUPROFILE"); pf != "" {
+		f, err := os.Create(pf)
+		if err == nil {
+			pprof.StartCPUProfile(f)
+			defer pprof.StopCPUProfile()
+		}
+	}
 	out := bufio.NewWriterSize(os.Stdout, 1<<16)
 	code := run(os.Args[1:], out)
 	out.Flush()
+	pprof.StopCPUProfile()
 	os.Exit(code)
 }
 

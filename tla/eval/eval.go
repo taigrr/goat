@@ -328,16 +328,11 @@ func evalDef(d *Def, c *Ctx) value.Value {
 	}
 	body := d.Body()
 	if d.lvl == LConst {
-		d.cacheMu.Lock()
-		v := d.cache
-		d.cacheMu.Unlock()
-		if v != nil {
-			return v
+		if v := d.cache.Load(); v != nil {
+			return *v
 		}
-		v = eval(body, &Env{}, c)
-		d.cacheMu.Lock()
-		d.cache = v
-		d.cacheMu.Unlock()
+		v := eval(body, &Env{}, c)
+		d.cache.Store(&v)
 		return v
 	}
 	return eval(body, &Env{}, c)
@@ -384,13 +379,9 @@ func callDefValues(d *Def, args []value.Value, c *Ctx) value.Value {
 
 func recFunc(d *Def, c *Ctx) value.Value {
 	d.compile()
-	d.cacheMu.Lock()
-	if d.cache != nil {
-		v := d.cache
-		d.cacheMu.Unlock()
-		return v
+	if v := d.cache.Load(); v != nil {
+		return *v
 	}
-	d.cacheMu.Unlock()
 	selfFrame := &Env{vals: make([]value.Value, 1)}
 	var v value.Value
 	if len(d.bounds) == 1 && len(d.bounds[0].names) == 1 && !d.bounds[0].tuple {
@@ -404,9 +395,7 @@ func recFunc(d *Def, c *Ctx) value.Value {
 	}
 	selfFrame.vals[0] = v
 	if d.lvl == LConst {
-		d.cacheMu.Lock()
-		d.cache = v
-		d.cacheMu.Unlock()
+		d.cache.Store(&v)
 	}
 	return v
 }

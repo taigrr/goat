@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // Value is a TLA+ value.
@@ -101,6 +102,9 @@ func Intern(s string) Str {
 	intern.mu.RUnlock()
 	if ok {
 		return id
+	}
+	if frozen.Load() {
+		panic(ErrNewString)
 	}
 	intern.mu.Lock()
 	defer intern.mu.Unlock()
@@ -446,3 +450,12 @@ func TypeName(v Value) string {
 	}
 	return String(v)
 }
+
+// ErrNewString is raised when a new string would be interned while interning is frozen (in
+// parallel workers, whose interning order would not be deterministic).
+var ErrNewString = &Error{Msg: "new string while interning is frozen"}
+
+var frozen atomic.Bool
+
+// SetFrozen freezes or thaws the string table.
+func SetFrozen(f bool) { frozen.Store(f) }

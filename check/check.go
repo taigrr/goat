@@ -74,7 +74,8 @@ type Result struct {
 }
 
 type stateRec struct {
-	vals   []value.Value
+	off    int64
+	n      int32
 	parent int32
 	action int32
 	level  int32
@@ -82,6 +83,7 @@ type stateRec struct {
 
 type checker struct {
 	s        *eval.Spec
+	store    store
 	opts     Options
 	states   []stateRec
 	seen     map[uint64]int32
@@ -118,9 +120,11 @@ func (c *checker) checkActions(cur, next []value.Value, from int32, action int) 
 	}
 }
 
-func (c *checker) fp(st []value.Value) uint64 {
+func (c *checker) fp(st []value.Value) uint64 { return c.fpWith(c.w, st) }
+
+func (c *checker) fpWith(w *eval.Worker, st []value.Value) uint64 {
 	if c.s.View != nil {
-		return value.FP(c.s.Eval(c.s.View, c.w, st))
+		return value.FP(c.s.Eval(c.s.View, w, st))
 	}
 	if len(c.s.Perms) > 0 {
 		st = c.canonical(st)
@@ -164,7 +168,7 @@ func (c *checker) trace(i int32) []Step {
 		if r.action >= 0 {
 			a = c.s.Actions[r.action]
 		}
-		out = append(out, Step{Action: a, State: r.vals})
+		out = append(out, Step{Action: a, State: c.load(i)})
 		i = r.parent
 	}
 	for l, r := 0, len(out)-1; l < r; l, r = l+1, r-1 {
@@ -249,13 +253,12 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 					return true
 				}
 			}
-			f := c.fp(st)
+			enc, f := c.encode(st)
 			if _, dup := c.seen[f]; dup {
 				return true
 			}
-			idx := int32(len(c.states))
+			idx := c.addState(enc, -1, -1, 1)
 			c.seen[f] = idx
-			c.states = append(c.states, stateRec{vals: st, parent: -1, action: -1, level: 1})
 			c.depth = 1
 			c.queue = append(c.queue, idx)
 			for _, p := range c.invs {
@@ -272,6 +275,9 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		opts.OnInitDone(c.initCnt)
 	}
 
+	if opts.Workers > 1 && !orderDependent(s) {
+		return c.runParallel(ctx, deadlock)
+	}
 	for c.qhead < len(c.queue) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -279,6 +285,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		i := c.queue[c.qhead]
 		c.qhead++
 		cur := c.states[i]
+		curVals := c.load(i)
 		c.w.Level = int64(cur.level)
 		succ := 0
 		var newCount int32
@@ -297,12 +304,12 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 						panic(r)
 					}
 				}()
-				s.Successors(c.w, a, cur.vals, func(next []value.Value) bool {
+				s.Successors(c.w, a, curVals, func(next []value.Value) bool {
 					defer func() { c.w.Level = int64(cur.level) }()
 					c.gen++
 					succ++
 					for _, p := range s.ActionConstraints {
-						if !boolVal(s.EvalAction(p.Node, c.w, cur.vals, next)) {
+						if !boolVal(s.EvalAction(p.Node, c.w, curVals, next)) {
 							return true
 						}
 					}
@@ -312,14 +319,13 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 							return true
 						}
 					}
-					f := c.fp(next)
+					enc, f := c.encode(next)
 					if _, dup := c.seen[f]; dup {
-						c.checkActions(cur.vals, next, i, ai)
+						c.checkActions(curVals, next, i, ai)
 						return true
 					}
-					idx := int32(len(c.states))
+					idx := c.addState(enc, i, int32(ai), cur.level+1)
 					c.seen[f] = idx
-					c.states = append(c.states, stateRec{vals: next, parent: i, action: int32(ai), level: cur.level + 1})
 					newCount++
 					if int64(cur.level+1) > c.depth {
 						c.depth = int64(cur.level + 1)
@@ -330,7 +336,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 							c.stop(&Result{Status: StatusInvariant, Name: p.Name, Trace: c.trace(idx)})
 						}
 					}
-					c.checkActions(cur.vals, next, i, ai)
+					c.checkActions(curVals, next, i, ai)
 					c.queue = append(c.queue, idx)
 					return true
 				})

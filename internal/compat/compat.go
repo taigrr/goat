@@ -33,10 +33,13 @@ type Case struct {
 type Mode struct {
 	Name  string
 	Flags []string
+	// Golden names the recorded mode this one is compared with ("" = Name).
+	Golden string
 }
 
-// Modes are the output flavours compared by default.
-var Modes = []Mode{{"text", nil}, {"json", []string{"-json"}}}
+// Modes are the output flavours that can be compared.
+var Modes = []Mode{{"text", nil, ""}, {"json", []string{"-json"}, ""},
+	{"text-w8", []string{"-workers", "8"}, "text"}, {"json-w8", []string{"-json", "-workers", "8"}, "json"}}
 
 // Output is the normalized result of one run.
 type Output struct {
@@ -145,7 +148,11 @@ func Normalize(s, dir string) string {
 
 // GoldenPath is where the recorded oracle output of a case/mode lives.
 func GoldenPath(goldenDir string, c Case, m Mode) string {
-	return filepath.Join(goldenDir, filepath.FromSlash(c.Name), m.Name+".json")
+	name := m.Name
+	if m.Golden != "" {
+		name = m.Golden
+	}
+	return filepath.Join(goldenDir, filepath.FromSlash(c.Name), name+".json")
 }
 
 // SaveGolden writes o as the expected output.

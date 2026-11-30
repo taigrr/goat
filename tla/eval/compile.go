@@ -2,7 +2,7 @@ package eval
 
 import (
 	"fmt"
-	"sync"
+	"sync/atomic"
 
 	"github.com/taigrr/everystate-go/tla/ast"
 	"github.com/taigrr/everystate-go/tla/value"
@@ -32,8 +32,9 @@ type Def struct {
 	isFunc bool
 	bounds []cBound
 
-	cacheMu sync.Mutex
-	cache   value.Value
+	orderDep bool
+
+	cache atomic.Pointer[value.Value]
 	// substituted constant: CONSTANT C <- Def
 }
 
@@ -57,7 +58,7 @@ func (d *Def) compile() {
 		return
 	}
 	d.compiling = true
-	cs := &compScope{mod: d.scope}
+	cs := &compScope{mod: d.scope, def: d}
 	if d.funcDef != nil {
 		var names []string
 		bounds := make([]cBound, len(d.funcDef.Bounds))
@@ -149,6 +150,7 @@ type compScope struct {
 	mod    *modScope
 	frames []frame
 	insts  map[string]*modScope
+	def    *Def
 }
 
 // CompileError is a semantic error found while compiling.
@@ -490,6 +492,9 @@ func (cs *compScope) symRef(s *sym, name string, sp ast.Span, args []Node) Node 
 	case symDef:
 		d := s.def
 		if d.builtin != nil {
+			if orderDependentOps[name] && d.Module == "TLC" && cs.def != nil {
+				cs.def.orderDep = true
+			}
 			n := &nBuiltin{name: name, fn: d.builtin, args: args}
 			n.sp, n.lvl = sp, max(d.builtinLevel, maxLevel(args...))
 			return n
@@ -499,6 +504,12 @@ func (cs *compScope) symRef(s *sym, name string, sp ast.Span, args []Node) Node 
 				return cs.opRefDef(d, sp)
 			}
 			cfail(sp, "The operator %s requires %d arguments, but is applied to %d.", name, len(d.Params), len(args))
+		}
+		if cs.def != nil {
+			d.compile()
+			if d.orderDep {
+				cs.def.orderDep = true
+			}
 		}
 		if args == nil {
 			if d.funcDef != nil {

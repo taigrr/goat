@@ -866,3 +866,50 @@ func (s *Spec) AliasFields() []string {
 	}
 	return out
 }
+
+var orderDependentOps = map[string]bool{"Print": true, "PrintT": true, "TLCSet": true, "TLCGet": true,
+	"RandomElement": true, "JavaTime": true}
+
+// CompileAll compiles every definition reachable from the root module, so that evaluation from
+// several goroutines does not compile concurrently.
+func (s *Spec) CompileAll() {
+	seen := map[*modScope]bool{}
+	var walk func(m *modScope)
+	walk = func(m *modScope) {
+		if seen[m] {
+			return
+		}
+		seen[m] = true
+		for _, n := range m.order {
+			sy := m.syms[n]
+			switch sy.kind {
+			case symDef:
+				sy.def.compile()
+			case symInstance:
+				walk(sy.inst)
+			}
+		}
+	}
+	walk(s.root)
+}
+
+// OrderDependent reports whether the specification uses operators whose results depend on the
+// order states are explored in (printing, TLC registers and statistics, randomness).
+func (s *Spec) OrderDependent() bool {
+	s.CompileAll()
+	c := s.Cfg
+	names := []string{c.Init, c.Next, c.Spec, c.View, c.Symmetry}
+	names = append(names, c.Invariants...)
+	names = append(names, c.Constraints...)
+	names = append(names, c.ActionConstraints...)
+	names = append(names, c.Properties...)
+	for _, n := range names {
+		if n == "" {
+			continue
+		}
+		if sy := s.root.lookup(n); sy != nil && sy.kind == symDef && sy.def.orderDep {
+			return true
+		}
+	}
+	return false
+}
