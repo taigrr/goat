@@ -151,6 +151,8 @@ type compScope struct {
 	frames []frame
 	insts  map[string]*modScope
 	def    *Def
+	// locals counts references to bound identifiers, impure uses of order-dependent operators
+	locals, impure int
 }
 
 // CompileError is a semantic error found while compiling.
@@ -170,6 +172,7 @@ func (cs *compScope) lookupLocal(name string) (up, idx int, kind slotKind, ld *l
 		f := cs.frames[i]
 		for j := len(f.names) - 1; j >= 0; j-- {
 			if f.names[j] == name {
+				cs.locals++
 				var l *letDef
 				if f.lets != nil {
 					l = f.lets[j]
@@ -224,7 +227,21 @@ func strip(e ast.Expr) ast.Expr {
 }
 
 // expr compiles an expression.
+// expr compiles an expression; closed constant subexpressions are evaluated once.
 func (cs *compScope) expr(e ast.Expr) Node {
+	locals, impure := cs.locals, cs.impure
+	n := cs.exprInner(e)
+	if cs.locals == locals && cs.impure == impure && n.level() == LConst {
+		switch n.(type) {
+		case *nBuiltin, *nSetEnum, *nTuple, *nRecord, *nRecordSet, *nFuncCons, *nSetFilter, *nSetMap,
+			*nIf, *nCase, *nQuant, *nChoose, *nFuncApp, *nDot, *nCall, *nFuncSet, *nEq, *nIn, *nAnd, *nOr, *nNot:
+			return &nConst{base: base{n.span(), LConst}, x: n}
+		}
+	}
+	return n
+}
+
+func (cs *compScope) exprInner(e ast.Expr) Node {
 	sp := e.GetSpan()
 	switch x := e.(type) {
 	case *ast.Paren:
@@ -492,8 +509,14 @@ func (cs *compScope) symRef(s *sym, name string, sp ast.Span, args []Node) Node 
 	case symDef:
 		d := s.def
 		if d.builtin != nil {
-			if orderDependentOps[name] && d.Module == "TLC" && cs.def != nil {
-				cs.def.orderDep = true
+			if orderDependentOps[name] && d.Module == "TLC" {
+				cs.impure++
+				if cs.def != nil {
+					cs.def.orderDep = true
+				}
+			}
+			if d.Module == "TLC" || d.Module == "TLCExt" || d.Module == "Json" || d.Module == "CSV" || d.Module == "IOUtils" {
+				cs.impure++
 			}
 			n := &nBuiltin{name: name, fn: d.builtin, args: args}
 			n.sp, n.lvl = sp, max(d.builtinLevel, maxLevel(args...))

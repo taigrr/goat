@@ -3,6 +3,7 @@
 package eval
 
 import (
+	"sync/atomic"
 	"github.com/taigrr/goat/tla/ast"
 	"github.com/taigrr/goat/tla/value"
 )
@@ -335,4 +336,11 @@ type nOpRef struct {
 type nRecFunc struct {
 	base
 	d *Def
+}
+
+// nConst is a closed constant expression, evaluated at most once.
+type nConst struct {
+	base
+	x     Node
+	cache atomic.Pointer[value.Value]
 }

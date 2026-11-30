@@ -299,6 +299,13 @@ func eval(n Node, env *Env, c *Ctx) value.Value {
 		return letFunc(x, env, c)
 	case *nSelect:
 		return evalSelect(x, env, c)
+	case *nConst:
+		if v := x.cache.Load(); v != nil {
+			return *v
+		}
+		v := eval(x.x, env, c)
+		x.cache.Store(&v)
+		return v
 	case *nTemporal, *nFair:
 		value.Fail("TLC cannot evaluate the temporal formula here.")
 	}
