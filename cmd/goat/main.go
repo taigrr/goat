@@ -234,8 +234,7 @@ func conformCLI(args []string, out *bufio.Writer) int {
 		case "-json":
 			o.JSON = true
 		case "-help", "-h", "--help":
-			fmt.Fprintln(out, "goat conform - check that a recorded run of the real system is a behaviour of the spec")
-			fmt.Fprintln(out, "\nUsage: goat conform [options] -trace TRACE SPEC[.tla]")
+			fmt.Fprint(out, conformHelp)
 			return 0
 		default:
 			if strings.HasPrefix(a, "-") {
@@ -252,3 +251,31 @@ func conformCLI(args []string, out *bufio.Writer) int {
 	out.Flush()
 	return run.Conform(o, os.Stdout)
 }
+
+const conformHelp = `goat conform - check that a recorded run of the real system is a behaviour of the spec
+
+Usage: goat conform [options] -trace TRACE SPEC[.tla]
+
+  -trace FILE      the recorded run: JSON Lines (one observation per line) or one JSON array
+  -config FILE     configuration file (default: SPEC.cfg), read as for model checking
+  -hidden N        up to N unlogged steps may happen before each observation (default 0)
+  -stutter         an observation without an "action" may also be a snapshot of an unchanged state
+  -behavior        print one full-state behaviour of the spec that matches the trace
+  -limit N         stop when more than N spec states are consistent with the trace (default 100000)
+  -noconstraints   ignore CONSTRAINT and ACTION_CONSTRAINT bounds of the configuration
+  -json            print a single JSON result object
+
+An observation is a JSON object; every key is optional and other keys are ignored:
+  {"action": "Handle", "params": [1], "state": {"charges": 1, "queue": ["a", "b"]}}
+  action   name of the spec action that happened (omit it: any action)
+  params   the action's arguments, as an array or as an object by parameter name
+  state    values of some or all spec variables after the step; variables left out are unconstrained
+The first observation describes the initial state; if it names an action, the initial state is
+taken as unlogged. JSON is matched against the spec's value: an array is a sequence or a set, an
+object a record or a function, a string a string or a model value. {"k": 1, "...": 0} matches a
+record or function with at least the key k.
+
+Exit status: 0 the trace conforms, 20 it does not, 21 the trace is unreadable or malformed,
+22 too many candidate states (no verdict), 12 the recorded behaviour violates an invariant of the
+configuration, 10 assumption, 150 parse error, 151 config error, 255 evaluation error.
+`

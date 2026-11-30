@@ -456,8 +456,10 @@ func simulate(ctx context.Context, o Options, s *eval.Spec, out *bufio.Writer, f
 // ConformOptions are the options of `goat conform`.
 type ConformOptions struct {
 	Spec, Config, Trace string
-	JSON                bool
-	Opts                conform.Options
+	// TraceText, if set, is the trace itself and Trace only names it.
+	TraceText string
+	JSON      bool
+	Opts      conform.Options
 }
 
 // Conform checks a recorded trace against a specification, as `everystate conform` does.
@@ -483,7 +485,10 @@ func Conform(o ConformOptions, w io.Writer) int {
 		}
 		return code
 	}
-	text, err := os.ReadFile(o.Trace)
+	text, err := []byte(o.TraceText), error(nil)
+	if o.TraceText == "" {
+		text, err = os.ReadFile(o.Trace)
+	}
 	if err != nil {
 		return fail(conform.ExitTrace, "trace", fmt.Sprintf("cannot read the trace %s", o.Trace))
 	}

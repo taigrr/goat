@@ -54,3 +54,18 @@ func ExampleCheck() {
 	os.Stdout.WriteString(res.Status + "\n")
 	// Output: invariant
 }
+
+func TestConform(t *testing.T) {
+	trace, err := os.ReadFile("testdata/conform/charge-double/t.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := goat.Conform(context.Background(), goat.ConformOptions{Spec: "testdata/conform/charge-double/Charge.tla", Trace: string(trace), Behavior: true, Text: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != "mismatch" || res.ExitCode != 20 || res.Line != 5 || res.Report["behavior"] == nil ||
+		!strings.Contains(res.Output, "One behaviour of the spec that matches the trace up to the last matched line:") {
+		t.Fatalf("unexpected result: %+v\n%s", res, res.Output)
+	}
+}

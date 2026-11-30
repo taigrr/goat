@@ -8,7 +8,7 @@ TLC-compatible TLA+ model checker. It ships as:
   `everystate` where a tool expects that name;
 - a Go library (`github.com/taigrr/goat`);
 - `goat-mcp`: a Model Context Protocol server exposing `check_spec`, `parse_spec` and
-  `validate_spec`.
+  `validate_spec`, `conform_trace`.
 
 Static binaries (`CGO_ENABLED=0`), no runtime dependencies. License: 0BSD.
 
@@ -91,7 +91,7 @@ if res.Status != "ok" {
 }
 ```
 
-`goat.Check` checks files on disk; `Parse` and `Validate` parse a module or bind a
+`goat.Check` checks files on disk; `goat.Conform` / `ConformSource` check a recorded trace; `Parse` and `Validate` parse a module or bind a
 configuration without checking. See [examples/library](examples/library/main.go). Checks run one
 at a time within a process (the string table is shared); each uses `Options.Workers` threads.
 
@@ -106,6 +106,7 @@ at a time within a process (the string table is shared); each uses `Options.Work
 | `check_spec` | `spec`, `cfg`, optional `modules`, `workers`, `no_deadlock`, `text` | the `-json` result plus `exitCode` (and the TLC text) |
 | `parse_spec` | `spec` | module name, extends, constants, variables, definitions, or the syntax error |
 | `validate_spec` | `spec`, `cfg`, optional `modules` | `ok`, or the error kind and message; actions, invariants, properties |
+| `conform_trace` | `spec`, `cfg`, `trace` (JSON Lines), optional `modules`, `hidden`, `stutter`, `behavior`, `limit`, `text` | `status` (conforms, mismatch, ...), `line`, the full `report` |
 
 ## How it works
 

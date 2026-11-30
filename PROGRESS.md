@@ -145,7 +145,8 @@ choose overflow).
 ## Conform (trace conformance)
 - `conform/` package + `goat conform` subcommand; corpus of 102 cases from
   `tools/conform-cases.py` in `testdata/conform`, goldens in `testdata/golden/conform`:
-  204/204 (text, json). Follow-ups: library/MCP `conform_trace`, `-help` text.
+  204/204 (text, json). Library `goat.Conform`/`ConformSource`, MCP
+  `conform_trace` (in-memory transport test), `conform -help` matching everystate: done.
 
 ## Next
 - Evaluator speed (closure compilation) to pull ahead of everystate on large specs.

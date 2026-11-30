@@ -133,21 +133,7 @@ func CheckSource(ctx context.Context, src Source, opts Options) (*Result, error)
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	write := func(name, text string) error {
-		return os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644)
-	}
-	if err := write(m[1]+".tla", src.Module); err != nil {
-		return nil, err
-	}
-	for name, text := range src.Modules {
-		if filepath.Base(name) != name {
-			return nil, fmt.Errorf("goat: bad module name %q", name)
-		}
-		if err := write(name+".tla", text); err != nil {
-			return nil, err
-		}
-	}
-	if err := write(m[1]+".cfg", src.Config); err != nil {
+	if err := writeSource(dir, m[1], src); err != nil {
 		return nil, err
 	}
 	opts.Spec = filepath.Join(dir, m[1]+".tla")
@@ -179,4 +165,22 @@ func parseJSON(out []byte, exit int) (*Result, error) {
 	}
 	res.ExitCode = exit
 	return &res, nil
+}
+
+func writeSource(dir, root string, src Source) error {
+	write := func(name, text string) error {
+		return os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644)
+	}
+	if err := write(root+".tla", src.Module); err != nil {
+		return err
+	}
+	for name, text := range src.Modules {
+		if filepath.Base(name) != name {
+			return fmt.Errorf("goat: bad module name %q", name)
+		}
+		if err := write(name+".tla", text); err != nil {
+			return err
+		}
+	}
+	return write(root+".cfg", src.Config)
 }

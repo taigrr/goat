@@ -66,3 +66,17 @@ func TestTools(t *testing.T) {
 		t.Fatalf("validate_spec ok: %v", out)
 	}
 }
+
+func TestConformTrace(t *testing.T) {
+	cs := session(t)
+	cfg := "INIT Init\nNEXT Next\n"
+	out, isErr := call(t, cs, "conform_trace", map[string]any{"spec": counter, "cfg": cfg, "trace": "{\"state\":{\"n\":0}}\n{\"state\":{\"n\":1}}\n"})
+	if isErr || out["status"] != "conforms" || out["exitCode"].(float64) != 0 {
+		t.Fatalf("conform_trace: %v", out)
+	}
+	out, isErr = call(t, cs, "conform_trace", map[string]any{"spec": counter, "cfg": cfg, "trace": "{\"state\":{\"n\":0}}\n{\"state\":{\"n\":2}}\n", "text": true})
+	if isErr || out["status"] != "mismatch" || out["exitCode"].(float64) != 20 || out["line"].(float64) != 2 ||
+		!strings.Contains(out["text"].(string), "Trace does not conform to Counter") {
+		t.Fatalf("conform_trace mismatch: %v", out)
+	}
+}
