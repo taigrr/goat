@@ -1,0 +1,10 @@
+{
+ "spec": "JsonFixture.tla",
+ "cfg": "JsonFixture.cfg",
+ "args": [],
+ "env": {
+  "SOME_TEST_ENV_VAR": "TLCFTW",
+  "SOME-TEST-ENV-VAR": "TLCFTW",
+  "SOME_TEST_ENV_VAR_N23": "23"
+ }
+}

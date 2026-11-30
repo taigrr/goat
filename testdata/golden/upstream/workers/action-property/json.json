@@ -1,0 +1,4 @@
+{
+ "exit": 13,
+ "stdout": "{\"status\":\"action-property\",\"name\":\"ActProp\",\"generated\":4710,\"distinct\":2722,\"queue\":1544,\"depth\":7,\"trace\":[{\"action\":null,\"state\":{\"log\":\"\u003c\u003c\u003e\u003e\",\"s\":\"{}\",\"x\":\"0\",\"y\":\"2\"}},{\"action\":\"Flip\",\"state\":{\"log\":\"\u003c\u003cp1\u003e\u003e\",\"s\":\"{}\",\"x\":\"2\",\"y\":\"6\"}},{\"action\":\"Inc\",\"state\":{\"log\":\"\u003c\u003cp1\u003e\u003e\",\"s\":\"{2}\",\"x\":\"3\",\"y\":\"6\"}},{\"action\":\"Flip\",\"state\":{\"log\":\"\u003c\u003cp1, p1\u003e\u003e\",\"s\":\"{2}\",\"x\":\"5\",\"y\":\"10\"}},{\"action\":\"Flip\",\"state\":{\"log\":\"\u003c\u003cp1, p1\u003e\u003e\",\"s\":\"{2}\",\"x\":\"7\",\"y\":\"2\"}},{\"action\":\"Flip\",\"state\":{\"log\":\"\u003c\u003cp1, p1\u003e\u003e\",\"s\":\"{}\",\"x\":\"9\",\"y\":\"2\"}},{\"action\":\"Flip\",\"state\":{\"log\":\"\u003c\u003cp1, p1\u003e\u003e\",\"s\":\"{}\",\"x\":\"11\",\"y\":\"4\"}}]}\n"
+}

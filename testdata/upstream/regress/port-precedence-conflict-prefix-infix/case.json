@@ -1,0 +1,5 @@
+{
+ "spec": "PrecConflict.tla",
+ "cfg": "PrecConflict.cfg",
+ "args": []
+}

@@ -1,0 +1,8 @@
+{
+ "spec": "LnShallow.tla",
+ "cfg": "LnShallow.cfg",
+ "args": [
+  "-lncheck",
+  "final"
+ ]
+}

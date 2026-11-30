@@ -1,0 +1,10 @@
+{
+ "spec": "tests/BitwiseTests.tla",
+ "cfg": "tests/BitwiseTests.cfg",
+ "args": [],
+ "env": {
+  "SOME_TEST_ENV_VAR": "TLCFTW",
+  "SOME-TEST-ENV-VAR": "TLCFTW",
+  "SOME_TEST_ENV_VAR_N23": "23"
+ }
+}

@@ -1,0 +1,5 @@
+{
+ "spec": "ManyFair.tla",
+ "cfg": "ManyFair.cfg",
+ "args": []
+}

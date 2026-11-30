@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "{\"status\":\"invariant-init\",\"name\":\"InitInv\",\"generated\":1289,\"distinct\":1289,\"queue\":1289,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"log\":\"\u003c\u003c\u003e\u003e\",\"s\":\"{1, 2}\",\"x\":\"7\",\"y\":\"3\"}}]}\n"
+}

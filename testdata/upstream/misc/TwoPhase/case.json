@@ -1,0 +1,5 @@
+{
+ "spec": "TwoPhase.tla",
+ "cfg": "TwoPhase.cfg",
+ "args": []
+}

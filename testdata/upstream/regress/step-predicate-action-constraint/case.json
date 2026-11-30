@@ -1,0 +1,5 @@
+{
+ "spec": "StepPair.tla",
+ "cfg": "StepPair.cfg",
+ "args": []
+}

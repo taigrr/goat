@@ -1,0 +1,5 @@
+{
+ "spec": "AxiomSkip.tla",
+ "cfg": "AxiomSkip.cfg",
+ "args": []
+}

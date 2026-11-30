@@ -1,0 +1,4 @@
+{
+ "exit": 13,
+ "stdout": "{\"status\":\"liveness\",\"name\":\"P4\",\"generated\":15,\"distinct\":6,\"queue\":0,\"depth\":3,\"loopTo\":-1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\",\"y\":\"0\"}},{\"action\":\"Step\",\"state\":{\"x\":\"1\",\"y\":\"0\"}}]}\n"
+}

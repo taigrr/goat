@@ -1,0 +1,5 @@
+{
+ "spec": "MCBase.tla",
+ "cfg": "MCBase.cfg",
+ "args": []
+}

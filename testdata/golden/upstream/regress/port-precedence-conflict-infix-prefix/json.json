@@ -1,0 +1,4 @@
+{
+ "exit": 150,
+ "stdout": "{\"status\":\"setup-error\",\"kind\":\"parse\",\"message\":\"***Parse Error***\\n  Precedence conflict between ops * in block line 7, col 30 to line 7, col 30 of module PrecConflict2 and -..\"}\n"
+}

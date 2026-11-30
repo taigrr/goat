@@ -1,0 +1,4 @@
+{
+ "exit": 13,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file HandFair.tla\nSemantic processing of module HandFair\nStarting... (T)\nImplied-temporal checking--satisfiability problem has 1 branches.\nComputing initial states...\nFinished computing initial states: 1 distinct state generated at T.\nProgress(3) at T: 15 states generated, 6 distinct states found, 0 states left on queue.\nChecking temporal properties for the complete state space with 6 total distinct states at (T)\nError: Temporal properties were violated.\n\nError: The following behavior constitutes a counter-example:\n\nState 1: \u003cInitial predicate\u003e\n/\\ x = 0\n/\\ y = 0\n\nState 2: \u003cStep(0) line 7, col 12 to line 7, col 40 of module HandFair\u003e\n/\\ x = 1\n/\\ y = 0\n\nState 3: Stuttering\nFinished checking temporal properties in 00s at T\n15 states generated, 6 distinct states found, 0 states left on queue.\nFinished in D\n"
+}

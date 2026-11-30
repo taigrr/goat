@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "{}\n{\u003c\u003c0, 0\u003e\u003e}\n{\"status\":\"invariant\",\"name\":\"Inv\",\"generated\":2,\"distinct\":2,\"queue\":0,\"depth\":2,\"trace\":[{\"action\":null,\"state\":{\"b\":\"FALSE\"}},{\"action\":\"Next\",\"state\":{\"b\":\"TRUE\"}}]}\n"
+}

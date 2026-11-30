@@ -1,0 +1,4 @@
+{
+ "exit": 0,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file TwoPhase.tla\nParsing file TCommit.tla\nSemantic processing of module TCommit\nSemantic processing of module TwoPhase\nStarting... (T)\nComputing initial states...\nFinished computing initial states: 1 distinct state generated at T.\nModel checking completed. No error has been found.\n  Estimates of the probability that TLC did not check all reachable states\n  because two distinct states had the same fingerprint:\n  calculated (optimistic):  val = 1.3E-14\n1146 states generated, 288 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 11.\nThe average outdegree of the complete state graph is 1 (minimum is 0, the maximum 7 and the 95th percentile is 3).\nFinished in D\n"
+}

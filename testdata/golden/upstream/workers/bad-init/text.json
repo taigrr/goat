@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file Base.tla\nSemantic processing of module Base\nStarting... (T)\nComputing initial states...\nError: Invariant InitInv is violated by the initial state:\n/\\ log = \u003c\u003c\u003e\u003e\n/\\ s = {1, 2}\n/\\ x = 7\n/\\ y = 3\n\nFinished in D\n"
+}

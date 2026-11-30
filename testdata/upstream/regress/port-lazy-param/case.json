@@ -1,0 +1,5 @@
+{
+ "spec": "LazyParam.tla",
+ "cfg": "LazyParam.cfg",
+ "args": []
+}

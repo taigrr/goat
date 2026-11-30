@@ -1,0 +1,5 @@
+{
+ "spec": "ActionName.tla",
+ "cfg": "ActionName.cfg",
+ "args": []
+}

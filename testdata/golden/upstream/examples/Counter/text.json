@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file Counter.tla\nSemantic processing of module Counter\nStarting... (T)\nComputing initial states...\nFinished computing initial states: 1 distinct state generated at T.\nError: Invariant NeverFour is violated.\nError: The behavior up to this point is:\nState 1: \u003cInitial predicate\u003e\nn = 0\n\nState 2: \u003cNext line 6, col 9 to line 6, col 27 of module Counter\u003e\nn = 1\n\nState 3: \u003cNext line 6, col 9 to line 6, col 27 of module Counter\u003e\nn = 2\n\nState 4: \u003cNext line 6, col 9 to line 6, col 27 of module Counter\u003e\nn = 3\n\nState 5: \u003cNext line 6, col 9 to line 6, col 27 of module Counter\u003e\nn = 4\n\n5 states generated, 5 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 5.\nFinished in D\n"
+}

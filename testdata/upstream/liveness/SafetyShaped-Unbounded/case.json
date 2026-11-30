@@ -1,0 +1,5 @@
+{
+ "spec": "SafetyShaped.tla",
+ "cfg": "SafetyShaped.cfg",
+ "args": []
+}

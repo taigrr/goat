@@ -1,0 +1,5 @@
+{
+ "spec": "Store.tla",
+ "cfg": "Store.cfg",
+ "args": []
+}

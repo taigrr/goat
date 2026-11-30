@@ -1,0 +1,4 @@
+{
+ "exit": 0,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file Issue15.tla\nSemantic processing of module Issue15\nStarting... (T)\nComputing initial states...\nFinished computing initial states: 1 distinct state generated at T.\nModel checking completed. No error has been found.\n  Estimates of the probability that TLC did not check all reachable states\n  because two distinct states had the same fingerprint:\n  calculated (optimistic):  val = 1.9E-13\n6433 states generated, 584 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 9.\nThe average outdegree of the complete state graph is 1 (minimum is 0, the maximum 12 and the 95th percentile is 8).\nFinished in D\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "{\"status\":\"liveness\",\"name\":\"NeverThree\",\"generated\":4,\"distinct\":4,\"queue\":0,\"depth\":4,\"loopTo\":-1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}},{\"action\":\"Step\",\"state\":{\"x\":\"1\"}},{\"action\":\"Step\",\"state\":{\"x\":\"2\"}},{\"action\":\"Step\",\"state\":{\"x\":\"3\"}}]}\n"
+}
