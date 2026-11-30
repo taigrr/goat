@@ -820,8 +820,20 @@ func (l *liveness) toResult(lz lasso) ([]Step, int) {
 }
 
 // finish ends a complete search: temporal properties are checked on the state graph.
-func (c *checker) finish() *Result {
-	res := &Result{Status: StatusOK, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
+func (c *checker) finish() (res *Result) {
+	defer func() {
+		if r := recover(); r != nil {
+			switch e := r.(type) {
+			case *value.Error:
+				res = &Result{Status: StatusError, Message: e.Msg, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
+			case *eval.TemporalError:
+				res = &Result{Status: StatusError, Message: e.Msg, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
+			default:
+				panic(r)
+			}
+		}
+	}()
+	res = &Result{Status: StatusOK, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
 	res.OutAvg, res.OutMin, res.OutMax, res.OutP95 = outdegree(c.outdeg)
 	if !c.live {
 		return res

@@ -17,7 +17,7 @@ not read or translated. Its test inputs are vendored under testdata/upstream/ wi
 - [x] M1 lexer, parser, cfg
 - [x] M2 evaluator, sequential BFS, invariants, deadlock (DocQueue 11-step trace, byte-identical)
 - [x] M3 parallel BFS, deterministic traces, benchmarks (bench/bench.py)
-- [ ] M4 liveness and fairness
+- [x] M4 liveness and fairness
 - [ ] M5 MCP server, library API, docs
 - [ ] M6 coverage toward >=95% parity
 
@@ -61,3 +61,20 @@ Above ~8 workers the committer and spinning workers limit scaling.
 - Community modules (FiniteSetsExt, Folds, Functions, SequencesExt, Graphs, Json, CSV, IOUtils,
   Bitwise, ...) not implemented. Background jobs get killed on this machine: run compat in the
   foreground per group (`bin/compat -run <group>`).
+
+## M4 (liveness)
+- Negated property /\ fairness (WF/SF expanded as TLC does) in NNF; top-level conjuncts of the
+  forms []<>g and <>[]g (g temporal-free, []<>p \/ []<>q merged) are checked on SCCs, the rest
+  goes to a tableau (GPVW-style expansion with promise fulfilment). Product with the state graph
+  (stuttering step last among a state's successors); Tarjan from the initial product nodes; the
+  first completed SCC that satisfies everything (after restricting to <>[] edges) is reported.
+- Counterexample: entry = SCC member whose state is nearest to an initial state; prefix = BFS
+  path in the product; cycle = greedy BFS to each unmet condition, then back. Stuttering-only
+  steps that change only the tableau node are dropped. "State k: Stuttering" / "Back to state".
+- Specs without fairness whose negated property has no []<>/<>[] part are checked during the
+  search (finite witnesses), exit 12, like TLC.
+- Result: all 20 test/liveness cases match (text+json, -workers 8 too). workers/liveness,
+  -view, -symmetry: verdict, counts and loop index match, but TLC picks a different (longer)
+  cycle; its cycle-construction order is not yet reproduced.
+- Not done: periodic liveness checking during the search (-lncheck default thresholds), more than
+  1 branch in the "satisfiability problem has N branches" line, \AA/\EE.
