@@ -31,7 +31,7 @@ func usage(w *bufio.Writer) {
 // options of TLC that take a value and do not change the result
 var ignoredWithArg = map[string]bool{"-fp": true, "-metadir": true, "-coverage": true,
 	"-checkpoint": true, "-maxSetSize": true, "-fpmem": true, "-fpbits": true, "-recover": true, "-userFile": true,
-	"-dfid": true, "-lncheck": true}
+	"-dfid": true}
 var ignored = map[string]bool{"-cleanup": true, "-terse": true, "-nowarning": true, "-tool": true, "-gzip": true,
 	"-modelcheck": true, "-noTE": true, "-debug": true, "-generateSpecTE": true}
 
@@ -73,6 +73,20 @@ func runCLI(args []string, out *bufio.Writer) int {
 			o.Config = args[i]
 		case a == "-deadlock":
 			o.NoDeadlock = true
+		case a == "-lncheck":
+			if i+1 >= len(args) {
+				fmt.Fprintln(out, "Error: Error: expect a strategy such as final for -lncheck option.")
+				return 1
+			}
+			i++
+			switch v := strings.ToLower(args[i]); {
+			case strings.Contains(v, "final"):
+				o.LnCheck = "final"
+			case v == "off":
+				o.LnCheck = "off"
+			default:
+				o.LnCheck = "default"
+			}
 		case a == "-simulate":
 			o.Simulate = true
 			if i+1 < len(args) && (strings.HasPrefix(args[i+1], "num=") || strings.HasPrefix(args[i+1], "file=")) {

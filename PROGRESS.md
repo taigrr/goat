@@ -155,3 +155,17 @@ read them from an argument stack on the evaluation context; `P(args)!Op`, `P!Op!
 operator, named THEOREM/ASSUME as selector targets, LAMBDA as a binder for `!(args)`, and primed
 operator parameters that stand for variables (`v' = ...` with v bound to x) assign x'.
 Compat: **224/230 (97.4%)**. Remaining: workers/liveness, -view, -symmetry (TLC's cycle choice).
+
+## -simulate and -lncheck
+- `-simulate [num=N]`, `-depth N` (steps), `-seed`, `-aril`: random behaviours (PCG seeded by
+  seed and aril, reproducible), invariants and deadlock on every state, action properties on every
+  step (stuttering steps left out of the trace), temporal properties on each lasso (a behaviour
+  that returns to one of its states) checked with the liveness engine on that lasso. Text and
+  -json follow everystate's simulation output (mode, traces, seed, aril, distinct/queue -1).
+  The random choices differ from everystate's (as everystate's differ from TLC's).
+- `-lncheck default|final|off`: periodic temporal checks on the expanded part of the graph at
+  65536 expanded states, then at every fourfold growth (GOAT_LNCHECK_FIRST /
+  EVERYSTATE_LNCHECK_FIRST override the first threshold), stopping on a violation; final checks
+  once; off never (the progress line is still printed). Output identical to everystate on
+  LnShallow K=5 M=9 (Stable stops early, Flips/Toggle complete), also with -workers.
+  New compat cases testdata/local/LnShallow-*-periodic.

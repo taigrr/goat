@@ -35,6 +35,19 @@ type Options struct {
 	// OnLiveness, if set, is called before temporal properties are checked on the complete
 	// state graph.
 	OnLiveness func(Stats)
+	// OnTemporalProgress, if set, is called at the end of a search of a specification with
+	// temporal properties (TLC prints a progress line there).
+	OnTemporalProgress func(Stats)
+	// OnPartialLiveness, if set, is called before temporal properties are checked on the part of
+	// the state graph explored so far (expanded is the number of expanded states).
+	OnPartialLiveness func(expanded int64)
+	// OnLivenessDone, if set, is called when a temporal check finishes without a violation.
+	OnLivenessDone func()
+	// LnCheck is when temporal properties are checked: "default" (periodically and at the end),
+	// "final" or "off".
+	LnCheck string
+	// LnFirst is the number of expanded states at the first periodic check (default 65536).
+	LnFirst int64
 	// OnInitDone, if set, is called when the initial states have been computed.
 	OnInitDone func(distinct int64)
 }
@@ -110,6 +123,8 @@ type checker struct {
 
 	scratch   []byte
 	live      bool
+	nextLive  int64
+	expanded  []bool
 	otf       []*onTheFly
 	edges     []liveEdge
 	edgeStart []int64
@@ -248,7 +263,14 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		}
 	}()
 	deadlock := s.CheckDeadlock && !opts.NoDeadlock
-	c.live = len(s.Temporal) > 0
+	c.live = len(s.Temporal) > 0 && opts.LnCheck != "off"
+	c.nextLive = opts.LnFirst
+	if c.nextLive <= 0 {
+		c.nextLive = 65536
+	}
+	if opts.LnCheck == "final" {
+		c.nextLive = -1
+	}
 	c.setupOnTheFly()
 	c.invs = append(append([]eval.Pred(nil), s.Invariants...), s.ImpliedInvariants...)
 
@@ -397,6 +419,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		if len(c.otf) > 0 {
 			c.otfExpanded(i)
 		}
+		c.expandedState(i)
 	}
 	return c.finish(), nil
 }

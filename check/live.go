@@ -298,6 +298,8 @@ type liveness struct {
 	done  []bool
 	vals  map[int32][]value.Value
 	w     *eval.Worker
+	// partial restricts the graph to the expanded states (periodic checks)
+	partial bool
 }
 
 type pedge struct {
@@ -386,6 +388,10 @@ func (l *liveness) successors(i int32) []pedge {
 		return l.succ[i]
 	}
 	p := l.nodes[i]
+	if l.partial && (int(p.s) >= len(l.c.expanded) || !l.c.expanded[p.s]) {
+		l.done[i] = true
+		return nil
+	}
 	var out []pedge
 	add := func(t int32, action int32) {
 		if !l.actionLits(int(p.n), p.s, t) {
@@ -831,6 +837,9 @@ func (c *checker) finish() (res *Result) {
 	}()
 	res = &Result{Status: StatusOK, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
 	res.OutAvg, res.OutMin, res.OutMax, res.OutP95 = outdegree(c.outdeg)
+	if len(c.s.Temporal) > 0 && c.opts.OnTemporalProgress != nil {
+		c.opts.OnTemporalProgress(res.Stats)
+	}
 	if !c.live {
 		return res
 	}
@@ -838,21 +847,55 @@ func (c *checker) finish() (res *Result) {
 		c.opts.OnLiveness(res.Stats)
 	}
 	res.LiveChecked = true
+	if v := c.temporalViolation(false); v != nil {
+		res.Status, res.Name, res.Trace, res.LoopTo = v.Status, v.Name, v.Trace, v.LoopTo
+		return res
+	}
+	return res
+}
+
+// temporalViolation checks the temporal properties on the state graph (partial: only the
+// expanded states, as the search goes on).
+func (c *checker) temporalViolation(partial bool) *Result {
 	fair := c.s.FairnessLTL()
 	for _, p := range c.s.Temporal {
 		neg := c.s.ToLTL(p.Node, true)
 		phi := c.s.LTLAnd(append(append([]*eval.LTL(nil), fair...), neg)...)
-		l := &liveness{c: c, b: makeBranch(phi), ids: map[pnode]int32{}, vals: map[int32][]value.Value{}, w: &eval.Worker{}}
+		l := &liveness{c: c, b: makeBranch(phi), ids: map[pnode]int32{}, vals: map[int32][]value.Value{}, w: &eval.Worker{}, partial: partial}
 		l.t = buildTableau(l.b.tab)
 		v := l.find()
 		if v == nil {
 			continue
 		}
 		tr, loop := l.toResult(l.counterexample(v))
-		res.Status, res.Name, res.Trace, res.LoopTo = StatusLiveness, p.Name, tr, loop
-		return res
+		return &Result{Status: StatusLiveness, Name: p.Name, Trace: tr, LoopTo: loop}
 	}
-	return res
+	return nil
+}
+
+// expandedState is called after each expanded state; it runs the periodic temporal check.
+func (c *checker) expandedState(i int32) {
+	if !c.live {
+		return
+	}
+	for int(i) >= len(c.expanded) {
+		c.expanded = append(c.expanded, false)
+	}
+	c.expanded[i] = true
+	if c.nextLive < 0 || int64(c.qhead) != c.nextLive {
+		return
+	}
+	c.nextLive *= 4
+	if c.opts.OnPartialLiveness != nil {
+		c.opts.OnPartialLiveness(int64(c.qhead))
+	}
+	if v := c.temporalViolation(true); v != nil {
+		v.LiveChecked = true
+		c.stop(v)
+	}
+	if c.opts.OnLivenessDone != nil {
+		c.opts.OnLivenessDone()
+	}
 }
 
 // --- temporal properties whose violations are finite behaviours ---

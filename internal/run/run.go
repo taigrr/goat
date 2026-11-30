@@ -46,6 +46,8 @@ type Options struct {
 	NoDeadlock bool
 	JSON       bool
 	Workers    int
+	// LnCheck is when temporal properties are checked: default, final or off.
+	LnCheck string
 	// Simulate generates random behaviours instead of exploring all states.
 	Simulate   bool
 	Num        int64
@@ -189,13 +191,26 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 			fmt.Fprintln(out, "Computing initial states...")
 		}
 	}
-	opts := check.Options{Workers: o.Workers, NoDeadlock: o.NoDeadlock, Progress: o.Progress}
+	opts := check.Options{Workers: o.Workers, NoDeadlock: o.NoDeadlock, Progress: o.Progress, LnCheck: o.LnCheck}
+	for _, k := range []string{"GOAT_LNCHECK_FIRST", "EVERYSTATE_LNCHECK_FIRST"} {
+		if v, err := strconv.ParseInt(os.Getenv(k), 10, 64); err == nil && v > 0 {
+			opts.LnFirst = v
+		}
+	}
 	if text {
 		opts.OnInitDone = func(n int64) { printComputing(); fmt.Fprintln(out, trace.InitLine(n)) }
-		opts.OnLiveness = func(st check.Stats) {
+		opts.OnTemporalProgress = func(st check.Stats) {
 			fmt.Fprintf(out, "Progress(%d) at %s: %s states generated, %s distinct states found, %s states left on queue.\n",
 				st.Depth, now(), commas(st.Generated), commas(st.Distinct), commas(st.Queue))
+		}
+		opts.OnLiveness = func(st check.Stats) {
 			fmt.Fprintf(out, "Checking temporal properties for the complete state space with %d total distinct states at (%s)\n", st.Distinct, now())
+		}
+		opts.OnPartialLiveness = func(n int64) {
+			fmt.Fprintf(out, "Checking temporal properties for the current state space with %d total distinct states at (%s)\n", n, now())
+		}
+		opts.OnLivenessDone = func() {
+			fmt.Fprintf(out, "Finished checking temporal properties in 00s at %s\n", now())
 		}
 	}
 	res, err := check.Check(ctx, s, opts)

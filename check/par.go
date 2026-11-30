@@ -433,6 +433,7 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 		if len(exp.succs) == 0 && deadlock {
 			c.stop(&Result{Status: StatusDeadlock, Trace: c.trace(i)})
 		}
+		c.expandedState(i)
 	}
 	if os.Getenv("EVERYSTATE_GO_PARDEBUG") != "" {
 		fmt.Fprintf(os.Stderr, "par: waited %v, fallbacks %d, total %v\n", waited, fallbacks, time.Since(start))

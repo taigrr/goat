@@ -1,0 +1,4 @@
+{
+ "exit": 0,
+ "stdout": "{\"status\":\"ok\",\"generated\":1100001,\"distinct\":200000,\"queue\":0,\"depth\":47}\n"
+}
