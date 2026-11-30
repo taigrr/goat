@@ -267,10 +267,9 @@ func (lx *lexer) next() (Token, error) {
 		return Token{Kind: EOF, Pos: start, End: start}, nil
 	}
 	mk := func(k Kind, text string, n int) Token {
-		raw := lx.src[lx.off:]
 		o := lx.off
 		end := lx.advanceN(n)
-		raw = lx.src[o:lx.off]
+		raw := lx.src[o:lx.off]
 		if c, ok := canonical[text]; ok {
 			text = c
 		}
