@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"time"
 	"runtime"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/taigrr/everystate-go/tla/eval"
 	"github.com/taigrr/everystate-go/tla/value"
