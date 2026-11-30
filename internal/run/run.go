@@ -1,0 +1,313 @@
+// Package run checks a specification as the command line does, writing TLC-style text or the
+// -json result, and returns the exit status.
+package run
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/taigrr/everystate-go/check"
+	"github.com/taigrr/everystate-go/tla/eval"
+	"github.com/taigrr/everystate-go/tla/parser"
+	"github.com/taigrr/everystate-go/tla/value"
+	"github.com/taigrr/everystate-go/trace"
+)
+
+// Version is the engine version printed in banners.
+const Version = "0.1.0"
+
+// Exit statuses.
+const (
+	exitOK         = 0
+	exitAssumption = 10
+	exitDeadlock   = 11
+	exitSafety     = 12
+	exitLiveness   = 13
+	exitIncomplete = 75
+	exitParse      = 150
+	exitConfig     = 151
+	exitError      = 255
+)
+
+// Options are the options of one check.
+type Options struct {
+	Spec       string // path of the root module (.tla optional)
+	Config     string // path of the configuration file (default: SPEC.cfg)
+	NoDeadlock bool
+	JSON       bool
+	Workers    int
+	// Progress, if set, receives statistics during the search.
+	Progress func(check.Stats)
+}
+
+// Outcome is what a check produced besides its output.
+type Outcome struct {
+	Exit   int
+	Result *check.Result // nil when the check stopped before the search (parse/config errors)
+	Spec   *eval.Spec
+	// SetupKind and SetupMessage describe a parse, semantic or configuration error.
+	SetupKind, SetupMessage string
+	// AssumeMessage describes a failed assumption.
+	AssumeMessage string
+}
+
+// The value package interns strings in one table, so checks run one at a time.
+var mu sync.Mutex
+
+// Run checks a specification and writes the command line's output to w.
+func Run(ctx context.Context, o Options, w io.Writer) Outcome {
+	mu.Lock()
+	defer mu.Unlock()
+	out := bufio.NewWriterSize(w, 1<<16)
+	defer out.Flush()
+	return check1(ctx, o, out)
+}
+
+func now() string { return time.Now().Format("2006-01-02 15:04:05") }
+
+func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
+	start := time.Now()
+	spec := o.Spec
+	if !strings.HasSuffix(spec, ".tla") {
+		spec += ".tla"
+	}
+	abs, err := filepath.Abs(spec)
+	if err != nil {
+		abs = spec
+	}
+	cfgPath := o.Config
+	if cfgPath == "" {
+		cfgPath = strings.TrimSuffix(spec, ".tla") + ".cfg"
+	}
+	text := !o.JSON
+	workers := max(o.Workers, 1)
+	finish := func() {
+		if text {
+			d := time.Since(start)
+			fmt.Fprintf(out, "Finished in %s at (%s)\n", duration(d), now())
+		}
+	}
+	if text {
+		fmt.Fprintln(out, "TLC2 Version 2.19 of 08 August 2024 (everystate-go "+Version+")")
+		w := "worker"
+		if workers != 1 {
+			w = "workers"
+		}
+		fmt.Fprintf(out, "Running breadth-first search Model-Checking with fp 0 and seed 0 with %d %s on %d cores with 0MB heap and 0MB offheap memory (everystate-go %s, Go, ShardedFPSet, MemStateQueue).\n", workers, w, runtime.NumCPU(), Version)
+		fmt.Fprintf(out, "Parsing file %s\n", abs)
+	}
+	cfgText, err := os.ReadFile(cfgPath)
+	if err != nil {
+		msg := fmt.Sprintf("Error: The file %s does not exist.", cfgPath)
+		if o.JSON {
+			out.Write(trace.SetupError("config", msg))
+			out.WriteByte('\n')
+		} else {
+			fmt.Fprintln(out, msg)
+			finish()
+		}
+		return Outcome{Exit: exitConfig, SetupKind: "config", SetupMessage: msg}
+	}
+	value.ResetIntern()
+	s, err := eval.Load(spec, string(cfgText))
+	if err != nil {
+		return loadError(o, out, err, finish)
+	}
+	if text {
+		for _, m := range s.ModuleOrder() {
+			if m != s.Name {
+				fmt.Fprintf(out, "Parsing file %s\n", filepath.Join(filepath.Dir(abs), m+".tla"))
+			}
+		}
+		for _, m := range s.SemanticOrder() {
+			fmt.Fprintf(out, "Semantic processing of module %s\n", m)
+		}
+		fmt.Fprintf(out, "Starting... (%s)\n", now())
+	}
+	s.SetOutput(func(line string) {
+		fmt.Fprintln(out, line)
+	})
+	for _, a := range s.Assumes {
+		res := checkAssume(s, a)
+		if res == "" {
+			continue
+		}
+		if o.JSON {
+			out.Write(trace.JSON(s, &check.Result{Status: check.StatusAssumption, Message: res}))
+			out.WriteByte('\n')
+		} else {
+			fmt.Fprintln(out, "Computing initial states...")
+			fmt.Fprintln(out, "Error: "+res)
+			finish()
+		}
+		return Outcome{Exit: exitAssumption, Spec: s, AssumeMessage: res, Result: &check.Result{Status: check.StatusAssumption, Message: res}}
+	}
+	if text {
+		for range s.Temporal {
+			fmt.Fprintln(out, "Implied-temporal checking--satisfiability problem has 1 branches.")
+		}
+	}
+	computing := false
+	printComputing := func() {
+		if text && !computing {
+			computing = true
+			fmt.Fprintln(out, "Computing initial states...")
+		}
+	}
+	opts := check.Options{Workers: o.Workers, NoDeadlock: o.NoDeadlock, Progress: o.Progress}
+	if text {
+		opts.OnInitDone = func(n int64) { printComputing(); fmt.Fprintln(out, trace.InitLine(n)) }
+		opts.OnLiveness = func(st check.Stats) {
+			fmt.Fprintf(out, "Progress(%d) at %s: %s states generated, %s distinct states found, %s states left on queue.\n",
+				st.Depth, now(), commas(st.Generated), commas(st.Distinct), commas(st.Queue))
+			fmt.Fprintf(out, "Checking temporal properties for the complete state space with %d total distinct states at (%s)\n", st.Distinct, now())
+		}
+	}
+	res, err := check.Check(ctx, s, opts)
+	if err != nil {
+		fmt.Fprintf(out, "Error: %v\n", err)
+		return Outcome{Exit: exitError, Spec: s, SetupKind: "error", SetupMessage: err.Error()}
+	}
+	if o.JSON {
+		out.Write(trace.JSON(s, res))
+		out.WriteByte('\n')
+	} else {
+		printComputing()
+		trace.Text(out, s, res)
+		finish()
+	}
+	return Outcome{Exit: ExitCode(res), Result: res, Spec: s}
+}
+
+func checkAssume(s *eval.Spec, a eval.AssumeInfo) (msg string) {
+	loc := eval.SpanString(a.Span, a.Mod)
+	defer func() {
+		if r := recover(); r != nil {
+			if ve, ok := r.(*value.Error); ok {
+				msg = "Evaluating assumption " + loc + " failed.\n" + ve.Msg
+				return
+			}
+			if ae, ok := r.(*eval.AssertError); ok {
+				msg = "Evaluating assumption " + loc + " failed.\n" + ae.Msg
+				return
+			}
+			panic(r)
+		}
+	}()
+	v := s.EvalConst(a.Node)
+	if b, ok := v.(value.Bool); ok && bool(b) {
+		return ""
+	}
+	return "Assumption " + loc + " is false."
+}
+
+// ExitCode is the exit status of a result.
+func ExitCode(r *check.Result) int {
+	switch r.Status {
+	case check.StatusOK:
+		return exitOK
+	case check.StatusInvariant, check.StatusInvariantInit:
+		return exitSafety
+	case check.StatusDeadlock:
+		return exitDeadlock
+	case check.StatusLiveness:
+		if !r.LiveChecked {
+			return exitSafety
+		}
+		return exitLiveness
+	case check.StatusActionProperty:
+		return exitLiveness
+	case check.StatusIncomplete:
+		return exitIncomplete
+	case check.StatusAssumption:
+		return exitAssumption
+	}
+	return exitError
+}
+
+func loadError(o Options, out *bufio.Writer, err error, finish func()) Outcome {
+	var le *eval.LoadError
+	if !errors.As(err, &le) {
+		fmt.Fprintf(out, "Error: %v\n", err)
+		return Outcome{Exit: exitError, SetupKind: "error", SetupMessage: err.Error()}
+	}
+	var msg string
+	kind := le.Kind
+	switch le.Kind {
+	case "parse":
+		var pe *parser.Error
+		if errors.As(le.Err, &pe) && pe.Kind == "precedence" {
+			msg = fmt.Sprintf("***Parse Error***\n  Precedence conflict between ops %s in block %s and %s.", pe.Op1, eval.SpanString(pe.Op1Span, le.Mod), pe.Op2)
+		} else if errors.As(le.Err, &pe) {
+			msg = fmt.Sprintf("***Parse Error***\n  %s at line %d, col %d of module %s", pe.Msg, pe.Pos.Line, pe.Pos.Col, le.Mod)
+		} else {
+			msg = le.Msg
+		}
+	case "semantic":
+		msg = le.Msg
+		var ce *eval.CompileError
+		if errors.As(le.Err, &ce) && ce.Span.Start.Line > 0 && !strings.HasPrefix(ce.Msg, "Unknown operator") {
+			msg = eval.SpanString(ce.Span, le.Mod) + "\n\n" + ce.Msg
+		}
+	case "config":
+		msg = le.Msg
+		if o.JSON {
+			out.Write(trace.SetupError("config", "Error: "+msg))
+			out.WriteByte('\n')
+		} else {
+			fmt.Fprintln(out, "Error: "+msg)
+			finish()
+		}
+		return Outcome{Exit: exitConfig, SetupKind: "config", SetupMessage: "Error: " + msg}
+	}
+	if o.JSON {
+		out.Write(trace.SetupError(kind, msg))
+		out.WriteByte('\n')
+	} else {
+		fmt.Fprintln(out, msg)
+		fmt.Fprintln(out, "Error: Parsing or semantic analysis failed.")
+		finish()
+	}
+	return Outcome{Exit: exitParse, SetupKind: kind, SetupMessage: msg}
+}
+
+func duration(d time.Duration) string {
+	s := int(d.Seconds())
+	switch {
+	case s < 60:
+		return fmt.Sprintf("%02ds", s)
+	case s < 3600:
+		return fmt.Sprintf("%02dmin %02ds", s/60, s%60)
+	}
+	return fmt.Sprintf("%02dh %02dmin", s/3600, (s%3600)/60)
+}
+
+// commas formats n as Java's %,d.
+func commas(n int64) string {
+	s := strconv.FormatInt(n, 10)
+	neg := strings.HasPrefix(s, "-")
+	if neg {
+		s = s[1:]
+	}
+	var out []byte
+	for i := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			out = append(out, ',')
+		}
+		out = append(out, s[i])
+	}
+	if neg {
+		return "-" + string(out)
+	}
+	return string(out)
+}
