@@ -323,6 +323,9 @@ func unchangedVars(n Node, env *Env) ([]int, bool) {
 
 // InitStates enumerates the initial states in TLC's order; fn returns false to stop.
 func (s *Spec) InitStates(w *Worker, fn func(st []value.Value) bool) {
+	if s.Init == nil {
+		return
+	}
 	c := &Ctx{Cur: make([]value.Value, len(s.Vars)), S: s, W: w}
 	g := &gen{c: c, init: true, target: c.Cur}
 	g.leaf = func() {

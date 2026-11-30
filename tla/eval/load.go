@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/taigrr/everystate-go/cfg"
+	"github.com/taigrr/everystate-go/stdlib"
 	"github.com/taigrr/everystate-go/tla/ast"
 	"github.com/taigrr/everystate-go/tla/lexer"
 	"github.com/taigrr/everystate-go/tla/parser"
@@ -256,8 +257,13 @@ func (s *Spec) readModule(name string) *ast.Module {
 	}
 	path := filepath.Join(s.Dir, name+".tla")
 	src, err := os.ReadFile(path)
+	embedded := false
 	if err != nil {
-		panic(&LoadError{Kind: "semantic", Msg: fmt.Sprintf("Cannot find source file for module %s.", name), Mod: name})
+		text, ok := stdlib.Module(name)
+		if !ok {
+			panic(&LoadError{Kind: "semantic", Msg: fmt.Sprintf("Cannot find source file for module %s.", name), Mod: name})
+		}
+		src, embedded = []byte(text), true
 	}
 	if i := headerIndex(string(src)); i >= 0 {
 		internTokens(string(src)[i:])
@@ -267,7 +273,9 @@ func (s *Spec) readModule(name string) *ast.Module {
 		panic(&LoadError{Kind: "parse", Msg: perr.Error(), Err: perr, Mod: name})
 	}
 	s.modules[name] = m
-	s.readOrder = append(s.readOrder, name)
+	if !embedded {
+		s.readOrder = append(s.readOrder, name)
+	}
 	return m
 }
 
@@ -416,7 +424,7 @@ func (s *Spec) addStd(scope *modScope, name string, std map[string]builtin, tr *
 	names, _ := StdModuleExports(name)
 	for _, n := range names {
 		b := std[n]
-		if tr != nil {
+		if tr != nil && !untracked[name][n] {
 			tr.add(n, -1)
 		}
 		if _, exists := scope.syms[n]; exists {
@@ -683,6 +691,8 @@ func (s *Spec) bindConfig() {
 		if s.Init == nil || s.Next == nil {
 			configErr("The specification %s does not have the form Init /\\ [][Next]_vars.", c.Spec)
 		}
+	case c.Init == "" && c.Next == "":
+		// no behaviour: only the assumptions are checked
 	default:
 		if c.Init == "" {
 			configErr("The configuration file did not specify the initial state predicate.")
@@ -738,6 +748,9 @@ func (s *Spec) bindConfig() {
 		s.Assumes[i].Node = Resolve(s.Assumes[i].Node)
 	}
 	cc := &Ctx{S: s}
+	if s.Next == nil {
+		return
+	}
 	s.splitActions(s.Next, emptyEnv, "Next", "Next", s.Name, cc, &s.Actions)
 	if d, ok := s.Next.(*nDef); ok {
 		for _, a := range s.Actions {

@@ -558,25 +558,164 @@ func subseteq(a, b value.Value) bool {
 
 // --- bags ---
 
+func argBag(v value.Value, i int, op string) ([]value.Value, []value.Value) {
+	if !value.IsFcn(v) {
+		value.Fail("The %s argument of %s should be a bag, but instead it is:\n%s", ordinals[i], op, value.String(v))
+	}
+	return value.FcnParts(value.Strict(v))
+}
+
+func bagOf(keys, counts []value.Value) value.Value {
+	var k, c []value.Value
+	for i := range keys {
+		if counts[i].(value.Int) > 0 {
+			k, c = append(k, keys[i]), append(c, counts[i])
+		}
+	}
+	return value.MakeFuncUnsorted(k, c)
+}
+
+func bagCount(keys, counts []value.Value, e value.Value) int64 {
+	for i, k := range keys {
+		if value.Equal(k, e) {
+			return int64(counts[i].(value.Int))
+		}
+	}
+	return 0
+}
+
+func bagPlus(a, b value.Value) value.Value {
+	ak, ac := argBag(a, 0, "(+)")
+	bk, bc := argBag(b, 1, "(+)")
+	keys := append([]value.Value(nil), ak...)
+	counts := append([]value.Value(nil), ac...)
+	for i, k := range bk {
+		found := false
+		for j, k2 := range keys {
+			if value.Equal(k, k2) {
+				counts[j] = counts[j].(value.Int) + bc[i].(value.Int)
+				found = true
+				break
+			}
+		}
+		if !found {
+			keys, counts = append(keys, k), append(counts, bc[i])
+		}
+	}
+	return bagOf(keys, counts)
+}
+
 func bagsModule() map[string]builtin {
-	stub := func(name string, arity int) builtin {
-		return builtin{arity: arity, fn: func(*Ctx, *Env, []Node) value.Value {
-			value.Fail("The operator %s of module Bags is not implemented.", name)
-			return nil
+	one := func(fn func(c *Ctx, a value.Value) value.Value) builtin {
+		return builtin{arity: 1, fn: func(c *Ctx, env *Env, args []Node) value.Value { return fn(c, eval(args[0], env, c)) }}
+	}
+	two := func(fn func(c *Ctx, a, b value.Value) value.Value) builtin {
+		return builtin{arity: 2, fn: func(c *Ctx, env *Env, args []Node) value.Value {
+			return fn(c, eval(args[0], env, c), eval(args[1], env, c))
 		}}
 	}
-	m := map[string]builtin{}
-	for _, n := range []struct {
-		name  string
-		arity int
-	}{{"IsABag", 1}, {"BagToSet", 1}, {"SetToBag", 1}, {"BagIn", 2}, {"EmptyBag", 0}, {"(+)", 2}, {"(-)", 2},
-		{"BagUnion", 1}, {`\sqsubseteq`, 2}, {"SubBag", 1}, {"BagOfAll", 2}, {"BagCardinality", 1}, {"CopiesIn", 2}} {
-		m[n.name] = stub(n.name, n.arity)
+	m := map[string]builtin{
+		"IsABag": one(func(_ *Ctx, b value.Value) value.Value {
+			if !value.IsFcn(b) {
+				return value.Bool(false)
+			}
+			_, cs := value.FcnParts(value.Strict(b))
+			for _, c := range cs {
+				if n, ok := c.(value.Int); !ok || n <= 0 {
+					return value.Bool(false)
+				}
+			}
+			return value.Bool(true)
+		}),
+		"BagToSet": one(func(_ *Ctx, b value.Value) value.Value {
+			ks, _ := argBag(b, 0, "BagToSet")
+			return value.NewSet(append([]value.Value(nil), ks...))
+		}),
+		"SetToBag": one(func(_ *Ctx, s value.Value) value.Value {
+			es := value.Enumerate(argSet(s, 0, "SetToBag")).Elems
+			counts := make([]value.Value, len(es))
+			for i := range counts {
+				counts[i] = value.Int(1)
+			}
+			return value.MakeFunc(es, counts)
+		}),
+		"BagIn": two(func(_ *Ctx, e, b value.Value) value.Value {
+			ks, cs := argBag(b, 1, "BagIn")
+			return value.Bool(bagCount(ks, cs, e) > 0)
+		}),
+		"EmptyBag": {arity: 0, fn: func(*Ctx, *Env, []Node) value.Value { return &value.Tuple{} }},
+		"(+)":      two(func(_ *Ctx, a, b value.Value) value.Value { return bagPlus(a, b) }),
+		"(-)": two(func(_ *Ctx, a, b value.Value) value.Value {
+			ak, ac := argBag(a, 0, "(-)")
+			bk, bc := argBag(b, 1, "(-)")
+			counts := make([]value.Value, len(ak))
+			for i, k := range ak {
+				counts[i] = ac[i].(value.Int) - value.Int(bagCount(bk, bc, k))
+			}
+			return bagOf(ak, counts)
+		}),
+		"BagUnion": one(func(_ *Ctx, s value.Value) value.Value {
+			var acc value.Value = &value.Tuple{}
+			for _, b := range value.Enumerate(argSet(s, 0, "BagUnion")).Elems {
+				acc = bagPlus(acc, b)
+			}
+			return acc
+		}),
+		`\sqsubseteq`: two(func(_ *Ctx, a, b value.Value) value.Value {
+			ak, ac := argBag(a, 0, `\sqsubseteq`)
+			bk, bc := argBag(b, 1, `\sqsubseteq`)
+			for i, k := range ak {
+				if int64(ac[i].(value.Int)) > bagCount(bk, bc, k) {
+					return value.Bool(false)
+				}
+			}
+			return value.Bool(true)
+		}),
+		"SubBag": one(func(_ *Ctx, b value.Value) value.Value {
+			ks, cs := argBag(b, 0, "SubBag")
+			var out []value.Value
+			counts := make([]value.Value, len(ks))
+			var rec func(i int)
+			rec = func(i int) {
+				if i == len(ks) {
+					out = append(out, bagOf(ks, append([]value.Value(nil), counts...)))
+					return
+				}
+				for n := int64(0); n <= int64(cs[i].(value.Int)); n++ {
+					counts[i] = value.Int(n)
+					rec(i + 1)
+				}
+			}
+			rec(0)
+			return value.NewSet(out)
+		}),
+		"BagOfAll": {arity: 2, fn: func(c *Ctx, env *Env, args []Node) value.Value {
+			op := argOp(eval(args[0], env, c), 0, "BagOfAll")
+			ks, cs := argBag(eval(args[1], env, c), 1, "BagOfAll")
+			var acc value.Value = &value.Tuple{}
+			for i, k := range ks {
+				acc = bagPlus(acc, value.MakeFunc([]value.Value{op.Call(c, []value.Value{k})}, []value.Value{cs[i]}))
+			}
+			return acc
+		}},
+		"BagCardinality": one(func(_ *Ctx, b value.Value) value.Value {
+			_, cs := argBag(b, 0, "BagCardinality")
+			var n int64
+			for _, c := range cs {
+				n += int64(c.(value.Int))
+			}
+			return value.Int(n)
+		}),
+		"CopiesIn": two(func(_ *Ctx, e, b value.Value) value.Value {
+			ks, cs := argBag(b, 1, "CopiesIn")
+			return value.Int(bagCount(ks, cs, e))
+		}),
 	}
-	// TLC counts only the exported operators of Bags; keep the set at its size.
-	delete(m, "BagIn")
 	return m
 }
+
+// untracked lists exports that TLC's symbol table does not count (see the variable order).
+var untracked = map[string]map[string]bool{"Bags": {"BagIn": true}}
 
 // --- printing and registers ---
 

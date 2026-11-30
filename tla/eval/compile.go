@@ -700,6 +700,9 @@ func (cs *compScope) let(x *ast.Let) Node {
 			cfail(x.Span, "unsupported LET definition %T", u)
 		}
 	}
+	for _, ld := range lets {
+		ld.body = &nLit{base{x.Span, LState}, nil} // placeholder until compiled (recursion)
+	}
 	cs.frames = append(cs.frames, frame{names: names, kinds: kinds, lets: lets})
 	// compile in order; a definition sees all names of the LET (later ones only matter for RECURSIVE)
 	i := 0

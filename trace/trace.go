@@ -176,6 +176,9 @@ func Text(w io.Writer, s *eval.Spec, r *check.Result) {
 		fmt.Fprintln(w, "  because two distinct states had the same fingerprint:")
 		fmt.Fprintf(w, "  calculated (optimistic):  val = %s\n", CollisionProbability(r))
 		Stats(w, r)
+		if r.Distinct == 0 {
+			break
+		}
 		fmt.Fprintf(w, "The average outdegree of the complete state graph is %d (minimum is %d, the maximum %d and the 95th percentile is %d).\n", r.OutAvg, r.OutMin, r.OutMax, r.OutP95)
 	case check.StatusInvariantInit:
 		fmt.Fprintf(w, "Error: Invariant %s is violated by the initial state:\n%s\n", r.Name, StateText(s, r.Trace[len(r.Trace)-1].State))
