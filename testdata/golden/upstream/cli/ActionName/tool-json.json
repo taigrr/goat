@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "{\"status\":\"invariant\",\"name\":\"Small\",\"generated\":2,\"distinct\":2,\"queue\":0,\"depth\":2,\"trace\":[{\"action\":null,\"state\":{\"n\":\"0\"}},{\"action\":\"Run\",\"state\":{\"n\":\"1\"}}]}\n"
+}

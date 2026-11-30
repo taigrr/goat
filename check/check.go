@@ -94,6 +94,8 @@ type Result struct {
 	InitDone bool
 	// LiveChecked reports that temporal properties were checked on the state graph.
 	LiveChecked bool
+	// OutDegKnown reports that the outdegree statistics cover at least one expanded state.
+	OutDegKnown bool
 	// Mode is "simulate" for a random simulation; Sim holds its statistics.
 	Mode string
 	Sim  *SimStats
@@ -221,6 +223,10 @@ func (e *errStop) Error() string { return e.r.Status }
 
 func (c *checker) stop(r *Result) {
 	r.Stats = c.stats()
+	if len(c.outdeg) > 0 {
+		r.OutAvg, r.OutMin, r.OutMax, r.OutP95 = outdegree(c.outdeg)
+		r.OutDegKnown = true
+	}
 	panic(&errStop{r})
 }
 

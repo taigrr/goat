@@ -1,0 +1,4 @@
+{
+ "exit": 13,
+ "stdout": "{\"status\":\"action-property\",\"name\":\"P2\",\"generated\":5,\"distinct\":4,\"queue\":1,\"depth\":3,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\",\"y\":\"0\"}},{\"action\":\"Next\",\"state\":{\"x\":\"1\",\"y\":\"1\"}},{\"action\":\"Next\",\"state\":{\"x\":\"3\",\"y\":\"0\"}}]}\n"
+}

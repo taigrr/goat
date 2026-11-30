@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "{\"status\":\"invariant\",\"name\":\"NoLostUpdates\",\"generated\":13,\"distinct\":12,\"queue\":3,\"depth\":5,\"trace\":[{\"action\":null,\"state\":{\"read\":\"[a |-\u003e 0, b |-\u003e 0]\",\"pc\":\"[a |-\u003e \\\"load\\\", b |-\u003e \\\"load\\\"]\",\"memory\":\"0\"}},{\"action\":\"Load\",\"state\":{\"read\":\"[a |-\u003e 0, b |-\u003e 0]\",\"pc\":\"[a |-\u003e \\\"save\\\", b |-\u003e \\\"load\\\"]\",\"memory\":\"0\"}},{\"action\":\"Load\",\"state\":{\"read\":\"[a |-\u003e 0, b |-\u003e 0]\",\"pc\":\"[a |-\u003e \\\"save\\\", b |-\u003e \\\"save\\\"]\",\"memory\":\"0\"}},{\"action\":\"Save\",\"state\":{\"read\":\"[a |-\u003e 0, b |-\u003e 0]\",\"pc\":\"[a |-\u003e \\\"done\\\", b |-\u003e \\\"save\\\"]\",\"memory\":\"1\"}},{\"action\":\"Save\",\"state\":{\"read\":\"[a |-\u003e 0, b |-\u003e 0]\",\"pc\":\"[a |-\u003e \\\"done\\\", b |-\u003e \\\"done\\\"]\",\"memory\":\"1\"}}]}\n"
+}

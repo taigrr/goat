@@ -96,10 +96,16 @@ func BehaviorInit(w io.Writer, s *eval.Spec, tr []check.Step, initLabel string) 
 	}
 }
 
+// ToolMode makes error reports include the outdegree line, as TLC's -tool output does.
+var ToolMode bool
+
 // Stats writes the "states generated" and depth lines.
 func Stats(w io.Writer, r *check.Result) {
 	fmt.Fprintf(w, "%d states generated, %d distinct states found, %d states left on queue.\n", r.Generated, r.Distinct, r.Queue)
 	fmt.Fprintf(w, "The depth of the complete state graph search is %d.\n", r.Depth)
+	if ToolMode && r.Status != check.StatusOK && r.OutDegKnown {
+		fmt.Fprintf(w, "The average outdegree of the complete state graph is %d (minimum is %d, the maximum %d and the 95th percentile is %d).\n", r.OutAvg, r.OutMin, r.OutMax, r.OutP95)
+	}
 }
 
 // JavaDouble formats a double as Java's Double.toString does.

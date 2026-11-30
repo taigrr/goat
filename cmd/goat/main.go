@@ -32,7 +32,7 @@ func usage(w *bufio.Writer) {
 var ignoredWithArg = map[string]bool{"-fp": true, "-metadir": true, "-coverage": true,
 	"-checkpoint": true, "-maxSetSize": true, "-fpmem": true, "-fpbits": true, "-recover": true, "-userFile": true,
 	"-dfid": true}
-var ignored = map[string]bool{"-cleanup": true, "-terse": true, "-nowarning": true, "-tool": true, "-gzip": true,
+var ignored = map[string]bool{"-cleanup": true, "-terse": true, "-nowarning": true, "-gzip": true,
 	"-modelcheck": true, "-noTE": true, "-debug": true, "-generateSpecTE": true}
 
 func main() {
@@ -135,6 +135,8 @@ func runCLI(args []string, out *bufio.Writer) int {
 			}
 		case a == "-json":
 			o.JSON = true
+		case a == "-tool":
+			o.Tool = true
 		case a == "-workers":
 			if i+1 >= len(args) {
 				fmt.Fprintln(out, "Error: Error: expect an integer or 'auto' for -workers option.")

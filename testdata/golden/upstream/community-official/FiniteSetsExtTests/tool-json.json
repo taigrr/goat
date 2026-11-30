@@ -1,0 +1,4 @@
+{
+ "exit": 10,
+ "stdout": "\"FiniteSetsExtTests\"\n\nAssertion failed:\n\"Attempted to compute the value of an expression of form\\nCHOOSE x \\\\in S: P, but no element of S satisfied P.\\nline 163, col 26 to line 164, col 64 of module FiniteSetsExt\"\n!=\n\"Attempted to compute the value of an expression of form\\nCHOOSE x \\\\in S: P, but no element of S satisfied P.\"\n\n{\"status\":\"assumption\",\"message\":\"Assumption line 84, col 8 to line 86, col 55 of module FiniteSetsExtTests is false.\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

@@ -169,3 +169,17 @@ Compat: **224/230 (97.4%)**. Remaining: workers/liveness, -view, -symmetry (TLC'
   once; off never (the progress line is still printed). Output identical to everystate on
   LnShallow K=5 M=9 (Stable stops early, Flips/Toggle complete), also with -workers.
   New compat cases testdata/local/LnShallow-*-periodic.
+
+## -dump and -tool
+- `-dump FILE` (FILE.dump: the distinct states in BFS order) and `-dump dot[,actionlabels] FILE`
+  (GraphViz: nodes, edges in generation order with optional action labels, rank groups per
+  level of the states with successors). Node names are goat's fingerprints, not TLC's, so the
+  compat modes `dot`/`dump` renumber fingerprints by first appearance; graphs are otherwise
+  identical to everystate's (also checked on the 340k-state workers graph). -dump runs the
+  search sequentially.
+- `-tool`: TLC's message framing (@!@!@STARTMSG code:class), produced from the text output;
+  `-tool -json` is plain -json. Compat modes `tool`, `tool-json`: all pass except the 3
+  liveness-cycle cases.
+- Compat with all modes (text, json, text/json -w8, tool, tool-json, dot, dump): everything
+  except workers/liveness{,-view,-symmetry} matches. Large dot/dump goldens (>300 KB) are not
+  kept; the harness skips them.

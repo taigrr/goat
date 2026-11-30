@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "{\"status\":\"invariant\",\"name\":\"NeverFour\",\"generated\":5,\"distinct\":5,\"queue\":0,\"depth\":5,\"trace\":[{\"action\":null,\"state\":{\"n\":\"0\"}},{\"action\":\"Next\",\"state\":{\"n\":\"1\"}},{\"action\":\"Next\",\"state\":{\"n\":\"2\"}},{\"action\":\"Next\",\"state\":{\"n\":\"3\"}},{\"action\":\"Next\",\"state\":{\"n\":\"4\"}}]}\n"
+}

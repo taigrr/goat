@@ -44,6 +44,7 @@ type Mode struct {
 var Modes = []Mode{{"text", nil, "", ""}, {"json", []string{"-json"}, "", ""},
 	{"text-w8", []string{"-workers", "8"}, "", "text"}, {"json-w8", []string{"-json", "-workers", "8"}, "", "json"},
 	{"json-w32", []string{"-json", "-workers", "32"}, "", "json"},
+	{"tool", []string{"-tool"}, "", ""}, {"tool-json", []string{"-tool", "-json"}, "", ""},
 	{"dot", []string{"-dump", "dot,actionlabels", "__graph.dot"}, "__graph.dot", ""},
 	{"dump", []string{"-dump", "__states"}, "__states.dump", ""}}
 

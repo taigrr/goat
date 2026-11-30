@@ -49,6 +49,8 @@ type Options struct {
 	// DumpFile receives the state graph (-dump); DumpDot writes GraphViz.
 	DumpFile            string
 	DumpDot, DumpLabels bool
+	// Tool frames the output as TLC's -tool mode does.
+	Tool bool
 	// LnCheck is when temporal properties are checked: default, final or off.
 	LnCheck string
 	// Simulate generates random behaviours instead of exploring all states.
@@ -79,6 +81,22 @@ var mu sync.Mutex
 func Run(ctx context.Context, o Options, w io.Writer) Outcome {
 	mu.Lock()
 	defer mu.Unlock()
+	if o.Tool && !o.JSON {
+		var buf strings.Builder
+		trace.ToolMode = true
+		defer func() { trace.ToolMode = false }()
+		bw := bufio.NewWriter(&buf)
+		oc := check1(ctx, o, bw)
+		bw.Flush()
+		var depth int64
+		if oc.Result != nil {
+			depth = oc.Result.Depth
+		}
+		out := bufio.NewWriter(w)
+		toTool(out, buf.String(), depth)
+		out.Flush()
+		return oc
+	}
 	out := bufio.NewWriterSize(w, 1<<16)
 	defer out.Flush()
 	return check1(ctx, o, out)
@@ -220,6 +238,9 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 	if text {
 		opts.OnInitDone = func(n int64) { printComputing(); fmt.Fprintln(out, trace.InitLine(n)) }
 		opts.OnTemporalProgress = func(st check.Stats) {
+			if o.Tool {
+				return
+			}
 			fmt.Fprintf(out, "Progress(%d) at %s: %s states generated, %s distinct states found, %s states left on queue.\n",
 				st.Depth, now(), commas(st.Generated), commas(st.Distinct), commas(st.Queue))
 		}
