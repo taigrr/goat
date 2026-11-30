@@ -7,8 +7,8 @@ TLC-compatible TLA+ model checker. It ships as:
   handling, TLC-style text output, `-json` result object and exit codes); install or link it as
   `everystate` where a tool expects that name;
 - a Go library (`github.com/taigrr/goat`);
-- `goat-mcp`: a Model Context Protocol server exposing `check_spec`, `parse_spec` and
-  `validate_spec`, `conform_trace`.
+- `goat-mcp`: a Model Context Protocol server exposing `check_spec`, `parse_spec`,
+  `validate_spec` and `conform_trace`.
 
 Static binaries (`CGO_ENABLED=0`), no runtime dependencies. License: 0BSD.
 
