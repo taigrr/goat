@@ -148,3 +148,10 @@ workers-ok w1 0.66/0.64, w32 0.145/0.170; constraints-ok w32 0.131/0.146; big-N9
 Note: a lock-free claim table was tried and was not faster than the sharded mutex map; the
 remaining parallel overhead is mostly lower all-core clock (CPU time at 4 workers is 1.4x the
 sequential, at 32 2.8x).
+
+## Parameterized instances
+`P(x) == INSTANCE M WITH c <- e(x)`: substitutions are compiled over the instance parameters and
+read them from an argument stack on the evaluation context; `P(args)!Op`, `P!Op!@` as an
+operator, named THEOREM/ASSUME as selector targets, LAMBDA as a binder for `!(args)`, and primed
+operator parameters that stand for variables (`v' = ...` with v bound to x) assign x'.
+Compat: **224/230 (97.4%)**. Remaining: workers/liveness, -view, -symmetry (TLC's cycle choice).

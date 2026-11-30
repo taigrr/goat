@@ -118,10 +118,12 @@ type sym struct {
 
 // modScope is the namespace of a module (or of one instance of a module).
 type modScope struct {
-	name  string
-	syms  map[string]*sym
-	spec  *Spec
-	order []string
+	// instID and nparams identify a parameterized instance (P(x) == INSTANCE ...)
+	instID, nparams int
+	name            string
+	syms            map[string]*sym
+	spec            *Spec
+	order           []string
 }
 
 func (m *modScope) add(name string, s *sym) {
@@ -800,12 +802,43 @@ func (cs *compScope) qualified(q *ast.Qualified) Node {
 		if s.kind != symInstance {
 			cfail(q.Span, "subexpression selectors are not supported: %s", ast.String(q))
 		}
-		if len(el.Args) > 0 {
-			cfail(q.Span, "parameterized instances are not supported")
+		if s.inst.nparams > 0 {
+			var args []Node
+			if el.Args != nil {
+				args = cs.args(el.Args)
+			}
+			if len(args) != 0 && len(args) != s.inst.nparams {
+				cfail(q.Span, "The instance %s requires %d arguments, but is applied to %d.", el.Name, s.inst.nparams, len(args))
+			}
+			body := (&compScope{mod: cs.mod, frames: cs.frames, insts: cs.insts, def: cs.def}).qualifiedIn(s.inst, q, i+1)
+			n := &nInstCall{inst: s.inst.instID, nparams: s.inst.nparams, args: args, body: body}
+			n.sp, n.lvl = q.Span, max(body.level(), maxLevel(args...))
+			return n
 		}
 		scope = s.inst
 	}
 	return nil
+}
+
+// qualifiedIn compiles the rest of a qualified path (from position start) inside scope.
+func (cs *compScope) qualifiedIn(scope *modScope, q *ast.Qualified, start int) Node {
+	saved := cs.mod
+	rest := &ast.Qualified{Span: q.Span, Path: q.Path[start:]}
+	if len(rest.Path) == 1 {
+		el := rest.Path[0]
+		s := scope.lookup(el.Name)
+		if s == nil {
+			cfail(q.Span, "Unknown operator: `%s'.", el.Name)
+		}
+		var args []Node
+		if el.Args != nil {
+			args = cs.args(el.Args)
+		}
+		return cs.symRef(s, el.Name, q.Span, args)
+	}
+	cs.mod = scope
+	defer func() { cs.mod = saved }()
+	return cs.qualified(rest)
 }
 
 func (m *modScope) lookup(name string) *sym {

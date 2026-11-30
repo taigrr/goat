@@ -1,6 +1,8 @@
 package eval
 
 import (
+	"sync/atomic"
+
 	"github.com/taigrr/goat/tla/value"
 )
 
@@ -13,10 +15,12 @@ type Ctx struct {
 	S    *Spec
 	// W is the worker evaluating (for TLCGet/TLCSet registers and statistics).
 	W *Worker
+	// insts holds the arguments of the parameterized instances being evaluated.
+	insts *map[int][][]value.Value
 }
 
 func (c *Ctx) primed() *Ctx {
-	return &Ctx{Cur: c.Next, S: c.S, W: c.W}
+	return &Ctx{Cur: c.Next, S: c.S, W: c.W, insts: c.insts}
 }
 
 func boolOf(v value.Value, what string, n Node) bool {
@@ -702,3 +706,56 @@ func (x *nFair) eval(env *Env, c *Ctx) value.Value {
 }
 
 func (x *nDeferred) eval(env *Env, c *Ctx) value.Value { return x.get().eval(env, c) }
+
+var instCounter atomic.Int64
+
+func (c *Ctx) instArgs(id int) []value.Value {
+	if c.insts == nil {
+		value.Fail("internal error: instance arguments missing")
+	}
+	st := (*c.insts)[id]
+	if len(st) == 0 {
+		value.Fail("internal error: instance arguments missing")
+	}
+	return st[len(st)-1]
+}
+
+func (c *Ctx) pushInst(id int, vals []value.Value) {
+	if c.insts == nil {
+		m := map[int][][]value.Value{}
+		c.insts = &m
+	}
+	(*c.insts)[id] = append((*c.insts)[id], vals)
+}
+
+func (c *Ctx) popInst(id int) {
+	st := (*c.insts)[id]
+	(*c.insts)[id] = st[:len(st)-1]
+}
+
+func (x *nInstArg) eval(env *Env, c *Ctx) value.Value {
+	return eval(x.x, &Env{vals: c.instArgs(x.inst)}, c)
+}
+
+func (x *nInstCall) eval(env *Env, c *Ctx) value.Value {
+	if len(x.args) == 0 {
+		// P!Op as an operator: the instance arguments come first
+		return &value.OpVal{Name: "instance", Arity: x.nparams, Call: func(cc any, args []value.Value) value.Value {
+			ctx := cc.(*Ctx)
+			ctx.pushInst(x.inst, args[:x.nparams])
+			defer ctx.popInst(x.inst)
+			v := eval(x.body, env, ctx)
+			if len(args) > x.nparams {
+				return argOp(v, 0, "instance").Call(ctx, args[x.nparams:])
+			}
+			return v
+		}}
+	}
+	vals := make([]value.Value, len(x.args))
+	for i, a := range x.args {
+		vals[i] = eval(a, env, c)
+	}
+	c.pushInst(x.inst, vals)
+	defer c.popInst(x.inst)
+	return eval(x.body, env, c)
+}

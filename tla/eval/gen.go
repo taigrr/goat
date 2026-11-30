@@ -70,16 +70,38 @@ func (g *gen) k(c *cont) {
 	g.run(c.n, c.env, c.next)
 }
 
-func (g *gen) targetVar(n Node) (int, bool) {
+func (g *gen) targetVar(n Node, env *Env) (int, bool) {
 	if g.init {
 		if v, ok := n.(*nVar); ok {
 			return v.idx, true
 		}
 		return 0, false
 	}
-	if p, ok := n.(*nPrime); ok {
-		if v, ok := p.x.(*nVar); ok {
-			return v.idx, true
+	p, ok := n.(*nPrime)
+	if !ok {
+		return 0, false
+	}
+	// v' where v is a variable, or a parameter or definition that stands for one
+	x, e := p.x, env
+	for i := 0; i < 8; i++ {
+		switch y := x.(type) {
+		case *nVar:
+			return y.idx, true
+		case *nLocal:
+			t, ok := e.at(y.up, y.idx).(*thunk)
+			if !ok {
+				return 0, false
+			}
+			x, e = t.n, t.env
+		case *nLetRef:
+			x, e = y.def.body, e.frame(y.up)
+		case *nDef:
+			if y.d.builtin != nil || len(y.d.Params) > 0 {
+				return 0, false
+			}
+			x, e = y.d.Body(), emptyEnv
+		default:
+			return 0, false
 		}
 	}
 	return 0, false
@@ -205,7 +227,7 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 		}
 	case *nEq:
 		if !x.neg {
-			if idx, ok := g.targetVar(x.a); ok && g.target[idx] == nil {
+			if idx, ok := g.targetVar(x.a, env); ok && g.target[idx] == nil {
 				v := eval(x.b, env, g.c)
 				g.target[idx] = v
 				g.k(k)
@@ -215,7 +237,7 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 		}
 	case *nIn:
 		if !x.neg {
-			if idx, ok := g.targetVar(x.x); ok && g.target[idx] == nil {
+			if idx, ok := g.targetVar(x.x, env); ok && g.target[idx] == nil {
 				if se, ok := x.s.(*nSetEnum); ok && len(se.elems) <= 8 {
 					// v' \in {a, b, ...}: the elements in set order, without building the set
 					var buf [8]value.Value

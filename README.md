@@ -113,10 +113,10 @@ bin/compat -bin bin/goat -modes text,json,text-w8,json-w32 -run liveness
 ```
 
 The corpus (`testdata/upstream`: everystate's test inputs under their MIT license, plus
-`testdata/local`) has 115 cases, 230 runs in text and JSON: **222 match (96.5%)**, the same with
+`testdata/local`) has 115 cases, 230 runs in text and JSON: **224 match (97.4%)**, the same with
 `-workers 8`. The remaining differences are listed in PROGRESS.md. The TLA+ community modules
 are embedded (`stdlib/community`, MIT) with native versions of the operators TLC implements in
-Java. Not implemented yet: parameterized instances, `-simulate`, `-dump`, `-tool`, `conform`,
+Java. Not implemented yet: `-simulate`, `-dump`, `-tool`, `conform`,
 PlusCal, periodic liveness checking (`-lncheck`), IOUtils' Java serialization.
 
 Known differences: for some liveness violations the cycle printed is a different (valid) cycle

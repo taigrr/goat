@@ -79,8 +79,6 @@ func operands(e ast.Expr) []ast.Expr {
 		return []ast.Expr{x.Body}
 	case *ast.ActionSub:
 		return []ast.Expr{x.Action, x.Sub}
-	case *ast.Lambda:
-		return []ast.Expr{x.Body}
 	}
 	if bs, _ := binderParts(e); bs != nil {
 		var out []ast.Expr
@@ -109,6 +107,8 @@ func binderParts(e ast.Expr) ([]ast.Bound, ast.Expr) {
 		return x.Bounds, x.Elem
 	case *ast.FuncCons:
 		return x.Bounds, x.Body
+	case *ast.Lambda:
+		return []ast.Bound{{Names: x.Params}}, x.Body
 	}
 	return nil, nil
 }
@@ -251,7 +251,26 @@ func (cs *compScope) selectFrom(d *Def, args []Node, path []ast.PathElem, sp ast
 		pn[i], pa[i] = p.Name, p.Arity
 	}
 	bindNames(pn, pa, args)
+	enterLet := func() {
+		e := st.expr
+		for {
+			switch x := e.(type) {
+			case *ast.Paren:
+				e = x.X
+				continue
+			case *ast.Label:
+				e = x.Body
+				continue
+			case *ast.Let:
+				wraps = append(wraps, lvl{x.Defs})
+			}
+			return
+		}
+	}
 	for _, el := range path {
+		if n, err := strconv.Atoi(el.Name); err == nil && n > 0 || el.Name == "<<" || el.Name == ">>" {
+			enterLet()
+		}
 		switch el.Name {
 		case "<<", ">>":
 			ops := operands(st.expr)

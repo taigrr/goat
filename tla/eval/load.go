@@ -502,6 +502,9 @@ func (s *Spec) addUnit(scope *modScope, mod *ast.Module, u ast.Unit, tr *symTrac
 	case *ast.Assume:
 		if x.Name != "" {
 			track(x.Name, -1)
+			od := &ast.OpDef{Span: x.Span, Name: x.Name, Body: x.Expr}
+			scope.add(x.Name, &sym{kind: symDef, name: x.Name, def: &Def{Name: x.Name, Module: mod.Name,
+				BodySpan: x.Expr.GetSpan(), opDef: od, scope: scope}})
 		}
 		if !instance && x.Kind != "AXIOM" {
 			s.Assumes = append(s.Assumes, AssumeInfo{Node: lazyNode(scope, x.Expr), Span: x.Expr.GetSpan(), Mod: mod.Name})
@@ -509,6 +512,9 @@ func (s *Spec) addUnit(scope *modScope, mod *ast.Module, u ast.Unit, tr *symTrac
 	case *ast.Theorem:
 		if x.Name != "" {
 			track(x.Name, -1)
+			od := &ast.OpDef{Span: x.Span, Name: x.Name, Body: x.Expr}
+			scope.add(x.Name, &sym{kind: symDef, name: x.Name, def: &Def{Name: x.Name, Module: mod.Name,
+				BodySpan: x.Expr.GetSpan(), opDef: od, scope: scope}})
 		}
 	}
 }
@@ -583,11 +589,29 @@ func (s *Spec) instantiate(outer *modScope, x *ast.Instance) *modScope {
 		}
 	}
 	collect(m, map[string]bool{})
+	instID := int(instCounter.Add(1))
+	inst.instID, inst.nparams = instID, len(x.Params)
 	for _, p := range params {
 		cs := &compScope{mod: outer}
+		if len(x.Params) > 0 {
+			names := make([]string, len(x.Params))
+			kinds := make([]slotKind, len(x.Params))
+			for i, pp := range x.Params {
+				names[i] = pp.Name
+				if pp.Arity > 0 {
+					kinds[i] = slotOp
+				}
+			}
+			cs.frames = append(cs.frames, frame{names: names, kinds: kinds})
+		}
 		var node Node
 		if e, ok := subs[p]; ok {
 			node = cs.expr(e)
+			if len(x.Params) > 0 {
+				n := &nInstArg{inst: instID, x: node}
+				n.sp, n.lvl = node.span(), max(node.level(), LState)
+				node = n
+			}
 		} else {
 			if outer.lookup(p) == nil {
 				cfail(x.Span, "The constant or variable %s of module %s is not substituted in the INSTANCE and is not defined.", p, m.Name)

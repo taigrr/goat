@@ -354,3 +354,19 @@ type nConst struct {
 	x     Node
 	cache atomic.Pointer[value.Value]
 }
+
+// nInstArg is a substitution of a parameterized instance: evaluated with the instance's
+// arguments (pushed by the nInstCall that entered the instance).
+type nInstArg struct {
+	base
+	inst int
+	x    Node
+}
+
+// nInstCall is P(args)!..., evaluating body with the instance arguments.
+type nInstCall struct {
+	base
+	inst, nparams int
+	args          []Node
+	body          Node
+}
