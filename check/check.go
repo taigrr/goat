@@ -1,0 +1,322 @@
+// Package check explores the state space of a specification.
+package check
+
+import (
+	"context"
+	"errors"
+	"sort"
+
+	"github.com/taigrr/everystate-go/tla/eval"
+	"github.com/taigrr/everystate-go/tla/value"
+)
+
+// Status values, as everystate's -json output names them.
+const (
+	StatusOK             = "ok"
+	StatusInvariant      = "invariant"
+	StatusInvariantInit  = "invariant-init"
+	StatusDeadlock       = "deadlock"
+	StatusError          = "error"
+	StatusIncomplete     = "incomplete"
+	StatusLiveness       = "liveness"
+	StatusAssumption     = "assumption"
+	StatusActionProperty = "action-property"
+)
+
+// Options control a check.
+type Options struct {
+	// Workers is the number of search threads (0 or 1: sequential).
+	Workers int
+	// NoDeadlock disables deadlock checking (the -deadlock flag).
+	NoDeadlock bool
+	// Progress, if set, is called periodically with the statistics so far.
+	Progress func(Stats)
+}
+
+// Stats are search statistics.
+type Stats struct {
+	Generated int64
+	Distinct  int64
+	Queue     int64
+	Depth     int64
+}
+
+// Step is one state of a trace and the action that led to it (nil for an initial state).
+type Step struct {
+	Action *eval.Action
+	State  []value.Value
+}
+
+// Result is the outcome of a check.
+type Result struct {
+	Status string
+	// Name is the violated invariant or property.
+	Name string
+	// Message describes an error.
+	Message string
+	// ErrorKind distinguishes errors: "eval" (evaluation error in a state), "assert",
+	// "invariant-eval" (an invariant could not be evaluated), "init-eval".
+	ErrorKind string
+	// Where names what was being evaluated when an evaluation error happened.
+	Where string
+	Stats
+	Trace []Step
+	// LoopTo is the index (1-based) of the state a liveness counterexample loops back to.
+	LoopTo int
+	// Outdegree statistics of the complete state graph.
+	OutAvg, OutMin, OutMax, OutP95 int64
+	// InitStates is the number of distinct initial states.
+	InitStates int64
+	// InitDone reports whether initial states were computed completely.
+	InitDone bool
+}
+
+type stateRec struct {
+	vals   []value.Value
+	parent int32
+	action int32
+	level  int32
+}
+
+type checker struct {
+	s        *eval.Spec
+	opts     Options
+	states   []stateRec
+	seen     map[uint64]int32
+	queue    []int32
+	qhead    int
+	gen      int64
+	depth    int64
+	outdeg   []int32
+	w        *eval.Worker
+	initCnt  int64
+	initDone bool
+}
+
+func (c *checker) fp(st []value.Value) uint64 {
+	if c.s.View != nil {
+		return value.FP(c.s.Eval(c.s.View, c.w, st))
+	}
+	h := value.Seed
+	for _, v := range st {
+		h = value.Fingerprint(h, v)
+	}
+	return h
+}
+
+func (c *checker) stats() Stats {
+	return Stats{Generated: c.gen, Distinct: int64(len(c.states)), Queue: int64(len(c.queue) - c.qhead), Depth: c.depth}
+}
+
+func (c *checker) trace(i int32) []Step {
+	var out []Step
+	for i >= 0 {
+		r := c.states[i]
+		var a *eval.Action
+		if r.action >= 0 {
+			a = c.s.Actions[r.action]
+		}
+		out = append(out, Step{Action: a, State: r.vals})
+		i = r.parent
+	}
+	for l, r := 0, len(out)-1; l < r; l, r = l+1, r-1 {
+		out[l], out[r] = out[r], out[l]
+	}
+	return out
+}
+
+// errStop ends the search with a result.
+type errStop struct{ r *Result }
+
+func (e *errStop) Error() string { return e.r.Status }
+
+func (c *checker) stop(r *Result) {
+	r.Stats = c.stats()
+	panic(&errStop{r})
+}
+
+// evalPred evaluates a predicate, turning evaluation errors into results.
+func (c *checker) holds(p eval.Pred, st []value.Value, trace func() []Step, what string) bool {
+	var ok bool
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				ve, isVE := r.(*value.Error)
+				if !isVE {
+					panic(r)
+				}
+				c.stop(&Result{Status: StatusError, Message: ve.Msg, ErrorKind: "pred-eval", Where: what + " " + p.Name, Trace: trace()})
+			}
+		}()
+		v := c.s.Eval(p.Node, c.w, st)
+		b, isB := v.(value.Bool)
+		if !isB {
+			c.stop(&Result{Status: StatusError, Message: "The " + what + " " + p.Name + " is not a boolean.", ErrorKind: "pred-eval", Where: what + " " + p.Name, Trace: trace()})
+		}
+		ok = bool(b)
+	}()
+	return ok
+}
+
+// Check runs the model checker.
+func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err error) {
+	c := &checker{s: s, opts: opts, seen: map[uint64]int32{}, w: &eval.Worker{}}
+	s.Stats = func() eval.Stats {
+		st := c.stats()
+		return eval.Stats{Generated: st.Generated, Distinct: st.Distinct, Queue: st.Queue, Diameter: st.Depth}
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			var es *errStop
+			if e, ok := r.(error); ok && errors.As(e, &es) {
+				res = es.r
+				res.InitStates = c.initCnt
+				res.InitDone = c.initDone
+				return
+			}
+			panic(r)
+		}
+	}()
+	deadlock := s.CheckDeadlock && !opts.NoDeadlock
+
+	// initial states
+	c.w.Level = 1
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				if ve, ok := r.(*value.Error); ok {
+					c.stop(&Result{Status: StatusError, Message: ve.Msg, ErrorKind: "init-eval"})
+				}
+				if ae, ok := r.(*eval.AssertError); ok {
+					c.stop(&Result{Status: StatusError, Message: ae.Msg, ErrorKind: "assert"})
+				}
+				panic(r)
+			}
+		}()
+		s.InitStates(c.w, func(st []value.Value) bool {
+			c.gen++
+			f := c.fp(st)
+			if _, dup := c.seen[f]; dup {
+				return true
+			}
+			idx := int32(len(c.states))
+			c.seen[f] = idx
+			c.states = append(c.states, stateRec{vals: st, parent: -1, action: -1, level: 1})
+			c.depth = 1
+			for _, p := range s.Constraints {
+				if !c.holds(p, st, func() []Step { return c.trace(idx) }, "constraint") {
+					return true
+				}
+			}
+			c.queue = append(c.queue, idx)
+			for _, p := range s.Invariants {
+				if !c.holds(p, st, func() []Step { return c.trace(idx) }, "invariant") {
+					c.stop(&Result{Status: StatusInvariantInit, Name: p.Name, Trace: c.trace(idx)})
+				}
+			}
+			return true
+		})
+	}()
+	c.initCnt = int64(len(c.states))
+	c.initDone = true
+
+	for c.qhead < len(c.queue) {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		i := c.queue[c.qhead]
+		c.qhead++
+		cur := c.states[i]
+		c.w.Level = int64(cur.level)
+		succ := 0
+		var newCount int32
+		for ai, a := range s.Actions {
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						switch e := r.(type) {
+						case *value.Error:
+							c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "eval", Where: a.Name, Trace: c.trace(i)})
+						case *eval.AssertError:
+							c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "assert", Trace: c.trace(i)})
+						case *eval.Incomplete:
+							c.stop(&Result{Status: StatusIncomplete, Message: e.Error(), Trace: c.trace(i)})
+						}
+						panic(r)
+					}
+				}()
+				s.Successors(c.w, a, cur.vals, func(next []value.Value) bool {
+					c.gen++
+					succ++
+					for _, p := range s.ActionConstraints {
+						if !boolVal(s.EvalAction(p.Node, c.w, cur.vals, next)) {
+							return true
+						}
+					}
+					f := c.fp(next)
+					if _, dup := c.seen[f]; dup {
+						return true
+					}
+					idx := int32(len(c.states))
+					c.seen[f] = idx
+					c.states = append(c.states, stateRec{vals: next, parent: i, action: int32(ai), level: cur.level + 1})
+					newCount++
+					if int64(cur.level+1) > c.depth {
+						c.depth = int64(cur.level + 1)
+					}
+					tr := func() []Step { return c.trace(idx) }
+					for _, p := range s.Invariants {
+						if !c.holds(p, next, tr, "invariant") {
+							c.stop(&Result{Status: StatusInvariant, Name: p.Name, Trace: c.trace(idx)})
+						}
+					}
+					for _, p := range s.Constraints {
+						if !c.holds(p, next, tr, "constraint") {
+							return true
+						}
+					}
+					c.queue = append(c.queue, idx)
+					return true
+				})
+			}()
+		}
+		c.outdeg = append(c.outdeg, newCount)
+		if succ == 0 && deadlock {
+			c.stop(&Result{Status: StatusDeadlock, Trace: c.trace(i)})
+		}
+	}
+	res = &Result{Status: StatusOK, Stats: c.stats(), InitStates: c.initCnt, InitDone: true}
+	res.OutAvg, res.OutMin, res.OutMax, res.OutP95 = outdegree(c.outdeg)
+	return res, nil
+}
+
+func boolVal(v value.Value) bool {
+	b, ok := v.(value.Bool)
+	if !ok {
+		value.Fail("An action constraint is not a boolean.")
+	}
+	return bool(b)
+}
+
+func outdegree(d []int32) (avg, mn, mx, p95 int64) {
+	if len(d) == 0 {
+		return 0, 0, 0, 0
+	}
+	s := append([]int32(nil), d...)
+	sort.Slice(s, func(i, j int) bool { return s[i] < s[j] })
+	var sum int64
+	for _, x := range s {
+		sum += int64(x)
+	}
+	avg = int64(float64(sum)/float64(len(s)) + 0.5)
+	mn, mx = int64(s[0]), int64(s[len(s)-1])
+	idx := int(float64(len(s))*0.95+0.5) - 1
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(s) {
+		idx = len(s) - 1
+	}
+	p95 = int64(s[idx])
+	return
+}

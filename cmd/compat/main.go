@@ -36,6 +36,9 @@ func main() {
 		report  = flag.String("report", "", "write a JSON report here")
 	)
 	flag.Parse()
+	if _, err := os.Stat(os.TempDir()); err != nil {
+		os.Setenv("TMPDIR", "/tmp")
+	}
 	cases, err := compat.Discover(*corpus)
 	if err != nil {
 		fatal(err)

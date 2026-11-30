@@ -1,0 +1,432 @@
+package eval
+
+import (
+	"strings"
+
+	"github.com/taigrr/everystate-go/tla/ast"
+	"github.com/taigrr/everystate-go/tla/value"
+)
+
+// gen enumerates the assignments that satisfy an initial predicate or a next-state action.
+// The target slots are c.Cur (init) or c.Next (action); nil means unassigned.
+type gen struct {
+	c      *Ctx
+	init   bool
+	target []value.Value
+	stop   bool
+}
+
+func (g *gen) targetVar(n Node) (int, bool) {
+	if g.init {
+		if v, ok := n.(*nVar); ok {
+			return v.idx, true
+		}
+		return 0, false
+	}
+	if p, ok := n.(*nPrime); ok {
+		if v, ok := p.x.(*nVar); ok {
+			return v.idx, true
+		}
+	}
+	return 0, false
+}
+
+// run enumerates n; k is called for each complete branch.
+func (g *gen) run(n Node, env *Env, k func()) {
+	if g.stop {
+		return
+	}
+	switch x := n.(type) {
+	case *nAnd:
+		g.seq(x.items, 0, env, k)
+		return
+	case *nOr:
+		for _, it := range x.items {
+			g.run(it, env, k)
+			if g.stop {
+				return
+			}
+		}
+		return
+	case *nQuant:
+		if x.exists {
+			forBindings(x.bounds, env, g.c, func(e *Env) bool {
+				g.run(x.body, e, k)
+				return !g.stop
+			})
+			return
+		}
+		if x.level() >= LAction || g.init {
+			// \A over a finite set is a conjunction, one conjunct per element
+			var envs []*Env
+			forBindings(x.bounds, env, g.c, func(e *Env) bool {
+				envs = append(envs, e)
+				return true
+			})
+			var conj func(i int)
+			conj = func(i int) {
+				if i == len(envs) {
+					k()
+					return
+				}
+				g.run(x.body, envs[i], func() { conj(i + 1) })
+			}
+			conj(0)
+			return
+		}
+	case *nDef:
+		if x.d.builtin == nil && x.d.Level() >= LState {
+			g.run(x.d.Body(), &Env{}, k)
+			return
+		}
+	case *nCall:
+		if x.level() >= LState || g.init {
+			vals := make([]value.Value, len(x.args))
+			for i, a := range x.args {
+				vals[i] = argValue(a, env, g.c)
+			}
+			g.run(x.d.Body(), &Env{vals: vals}, k)
+			return
+		}
+	case *nLetRef:
+		if x.def.body.level() >= LState {
+			g.run(x.def.body, env.frame(x.up), k)
+			return
+		}
+	case *nCallLocal:
+		// LET operators with parameters
+		op := env.at(x.up, x.idx)
+		if ov, ok := op.(*value.OpVal); ok {
+			if cl, ok := ov.Impl.(*closure); ok && cl.body.level() >= LState {
+				vals := make([]value.Value, len(x.args))
+				for i, a := range x.args {
+					vals[i] = argValue(a, env, g.c)
+				}
+				g.run(cl.body, push(cl.env, vals...), k)
+				return
+			}
+		}
+	case *nIf:
+		if evalBool(x.c, env, g.c) {
+			g.run(x.a, env, k)
+		} else {
+			g.run(x.b, env, k)
+		}
+		return
+	case *nCase:
+		for i, gd := range x.guards {
+			if evalBool(gd, env, g.c) {
+				g.run(x.bodies[i], env, k)
+				return
+			}
+		}
+		if x.other != nil {
+			g.run(x.other, env, k)
+			return
+		}
+		value.Fail("Attempted to evaluate a CASE with no conditions true.")
+	case *nLet:
+		g.run(x.body, letFrame(x, env), k)
+		return
+	case *nLabel:
+		g.run(x.x, env, k)
+		return
+	case *nEq:
+		if !x.neg {
+			if idx, ok := g.targetVar(x.a); ok && g.target[idx] == nil {
+				v := eval(x.b, env, g.c)
+				g.assign(idx, v, k)
+				return
+			}
+		}
+	case *nIn:
+		if !x.neg {
+			if idx, ok := g.targetVar(x.x); ok && g.target[idx] == nil {
+				s := eval(x.s, env, g.c)
+				for _, e := range value.Enumerate(s).Elems {
+					g.assign(idx, e, k)
+					if g.stop {
+						return
+					}
+				}
+				return
+			}
+		}
+	case *nUnchanged:
+		if !g.init {
+			g.unchanged(x.x, env, k)
+			return
+		}
+	case *nActionSub:
+		if !g.init && x.box {
+			g.run(x.action, env, k)
+			g.unchanged(x.sub, env, k)
+			return
+		}
+	}
+	if evalBool(n, env, g.c) {
+		k()
+	}
+}
+
+func (g *gen) seq(items []Node, i int, env *Env, k func()) {
+	if i == len(items) {
+		k()
+		return
+	}
+	g.run(items[i], env, func() { g.seq(items, i+1, env, k) })
+}
+
+func (g *gen) assign(idx int, v value.Value, k func()) {
+	g.target[idx] = v
+	k()
+	g.target[idx] = nil
+}
+
+// unchanged treats UNCHANGED e as e' = e for each variable of e.
+func (g *gen) unchanged(n Node, env *Env, k func()) {
+	vars, ok := unchangedVars(n, env)
+	if !ok {
+		if evalBool(&nUnchanged{base{n.span(), LAction}, n}, env, g.c) {
+			k()
+		}
+		return
+	}
+	var assigned []int
+	for _, idx := range vars {
+		if g.target[idx] == nil {
+			g.target[idx] = g.c.Cur[idx]
+			assigned = append(assigned, idx)
+		} else if !value.Equal(g.target[idx], g.c.Cur[idx]) {
+			for _, a := range assigned {
+				g.target[a] = nil
+			}
+			return
+		}
+	}
+	k()
+	for _, a := range assigned {
+		g.target[a] = nil
+	}
+}
+
+// unchangedVars lists the variables of a tuple of variables (through definitions).
+func unchangedVars(n Node, env *Env) ([]int, bool) {
+	switch x := n.(type) {
+	case *nVar:
+		return []int{x.idx}, true
+	case *nTuple:
+		var out []int
+		for _, e := range x.elems {
+			vs, ok := unchangedVars(e, env)
+			if !ok {
+				return nil, false
+			}
+			out = append(out, vs...)
+		}
+		return out, true
+	case *nDef:
+		if x.d.builtin == nil {
+			return unchangedVars(x.d.Body(), &Env{})
+		}
+	case *nLabel:
+		return unchangedVars(x.x, env)
+	}
+	return nil, false
+}
+
+// --- initial states and actions ---
+
+// InitStates enumerates the initial states in TLC's order; fn returns false to stop.
+func (s *Spec) InitStates(w *Worker, fn func(st []value.Value) bool) {
+	c := &Ctx{Cur: make([]value.Value, len(s.Vars)), S: s, W: w}
+	g := &gen{c: c, init: true, target: c.Cur}
+	g.run(s.Init, &Env{}, func() {
+		for i, v := range c.Cur {
+			if v == nil {
+				value.Fail("The variable %s was not initialized.", s.Vars[i])
+			}
+		}
+		st := append([]value.Value(nil), c.Cur...)
+		if !fn(st) {
+			g.stop = true
+		}
+	})
+}
+
+// Action is one disjunct of the next-state relation, as TLC splits it.
+type Action struct {
+	Name string // operator name, with arguments: Find(d1)
+	Op   string // operator name alone
+	Span ast.Span
+	Mod  string
+	node Node
+	env  *Env
+}
+
+// Location renders the action as TLC does in traces: "Name line 1, col 2 to line 3, col 4 of module M".
+func (a *Action) Location() string {
+	return a.Name + " " + SpanString(a.Span, a.Mod)
+}
+
+// SpanString renders a span as TLC does.
+func SpanString(sp ast.Span, mod string) string {
+	var sb strings.Builder
+	sb.WriteString("line ")
+	sb.WriteString(itoa(sp.Start.Line))
+	sb.WriteString(", col ")
+	sb.WriteString(itoa(sp.Start.Col))
+	sb.WriteString(" to line ")
+	sb.WriteString(itoa(sp.End.Line))
+	sb.WriteString(", col ")
+	sb.WriteString(itoa(sp.End.Col))
+	sb.WriteString(" of module ")
+	sb.WriteString(mod)
+	return sb.String()
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [20]byte
+	i := len(b)
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		b[i] = '-'
+	}
+	return string(b[i:])
+}
+
+// splitActions splits the next-state relation into actions, as TLC does.
+func (s *Spec) splitActions(n Node, env *Env, name, op, mod string, c *Ctx, out *[]*Action) {
+	switch x := n.(type) {
+	case *nOr:
+		for _, it := range x.items {
+			s.splitActions(it, env, name, op, mod, c, out)
+		}
+		return
+	case *nLabel:
+		s.splitActions(x.x, env, name, op, mod, c, out)
+		return
+	case *nDef:
+		if x.d.builtin == nil && x.d.Level() >= LAction {
+			s.splitActions(x.d.Body(), &Env{}, x.d.Name, x.d.Name, x.d.Module, c, out)
+			return
+		}
+	case *nCall:
+		if x.d.Level() >= LAction {
+			vals, ok := constArgs(x.args, env, c)
+			if ok {
+				strs := make([]string, len(vals))
+				for i, v := range vals {
+					strs[i] = value.String(v)
+				}
+				s.splitActions(x.d.Body(), &Env{vals: vals}, x.d.Name+"("+strings.Join(strs, ", ")+")", x.d.Name, x.d.Module, c, out)
+				return
+			}
+		}
+	case *nQuant:
+		if x.exists && boundsConst(x.bounds) {
+			ok := true
+			var subs []*Action
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						if _, isErr := r.(*value.Error); !isErr {
+							panic(r)
+						}
+						ok = false
+					}
+				}()
+				forBindings(x.bounds, env, c, func(e *Env) bool {
+					s.splitActions(x.body, e, name, op, mod, c, &subs)
+					return true
+				})
+			}()
+			if ok {
+				*out = append(*out, subs...)
+				return
+			}
+		}
+	}
+	*out = append(*out, &Action{Name: name, Op: op, Span: n.span(), Mod: mod, node: n, env: env})
+}
+
+func boundsConst(bs []cBound) bool {
+	for _, b := range bs {
+		if b.set == nil || b.set.level() != LConst {
+			return false
+		}
+	}
+	return true
+}
+
+func constArgs(args []Node, env *Env, c *Ctx) (vals []value.Value, ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			if _, isErr := r.(*value.Error); !isErr {
+				panic(r)
+			}
+			ok = false
+		}
+	}()
+	vals = make([]value.Value, len(args))
+	for i, a := range args {
+		if a.level() != LConst {
+			if _, isLocal := a.(*nLocal); !isLocal {
+				return nil, false
+			}
+		}
+		v := eval(a, env, c)
+		if t, isThunk := v.(*thunk); isThunk {
+			v = t.force(c)
+		}
+		vals[i] = v
+	}
+	return vals, true
+}
+
+// Successors enumerates the successors of cur under action a; fn returns false to stop.
+func (s *Spec) Successors(w *Worker, a *Action, cur []value.Value, fn func(next []value.Value) bool) {
+	c := &Ctx{Cur: cur, Next: make([]value.Value, len(s.Vars)), S: s, W: w}
+	g := &gen{c: c, target: c.Next}
+	g.run(a.node, a.env, func() {
+		for i, v := range c.Next {
+			if v == nil {
+				panic(&Incomplete{Var: s.Vars[i]})
+			}
+		}
+		if !fn(append([]value.Value(nil), c.Next...)) {
+			g.stop = true
+		}
+	})
+}
+
+// Incomplete reports a successor state that the action left partly unspecified.
+type Incomplete struct{ Var string }
+
+func (e *Incomplete) Error() string {
+	return "Successor state is not completely specified by the next-state action. The following variable is not defined: " + e.Var + "."
+}
+
+// enabled reports whether action n has a successor from the current state.
+func enabled(n Node, env *Env, c *Ctx) bool {
+	c2 := &Ctx{Cur: c.Cur, Next: make([]value.Value, len(c.Cur)), S: c.S, W: c.W}
+	g := &gen{c: c2, target: c2.Next}
+	found := false
+	g.run(n, env, func() {
+		found = true
+		g.stop = true
+	})
+	return found
+}
