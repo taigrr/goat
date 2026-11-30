@@ -856,3 +856,28 @@ func DiffSorted(a, b *Set) *Set {
 	}
 	return &Set{Elems: out}
 }
+
+// Insert returns s \cup {e} for a normalized set of e's kind.
+func Insert(s *Set, e Value) *Set {
+	i := sort.Search(len(s.Elems), func(i int) bool { return Compare(s.Elems[i], e) >= 0 })
+	if i < len(s.Elems) && Compare(s.Elems[i], e) == 0 {
+		return s
+	}
+	out := make([]Value, len(s.Elems)+1)
+	copy(out, s.Elems[:i])
+	out[i] = e
+	copy(out[i+1:], s.Elems[i:])
+	return &Set{Elems: out}
+}
+
+// Remove returns s \ {e} for a normalized set of e's kind.
+func Remove(s *Set, e Value) *Set {
+	i := sort.Search(len(s.Elems), func(i int) bool { return Compare(s.Elems[i], e) >= 0 })
+	if i == len(s.Elems) || Compare(s.Elems[i], e) != 0 {
+		return s
+	}
+	out := make([]Value, len(s.Elems)-1)
+	copy(out, s.Elems[:i])
+	copy(out[i:], s.Elems[i+1:])
+	return &Set{Elems: out}
+}

@@ -308,6 +308,10 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		ai       int
 		a        *eval.Action
 	)
+	useArena := !orderDependent(s)
+	if useArena {
+		curVals = make([]value.Value, len(s.Vars))
+	}
 	trI := func() []Step { return c.trace(i) }
 	trIdx := func() []Step { return c.trace(idx) }
 	cb := func(next []value.Value) bool {
@@ -370,7 +374,13 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		i = c.queue[c.qhead]
 		c.qhead++
 		cur = c.states[i]
-		curVals = c.load(i)
+		if useArena {
+			c.w.Arena.Reset()
+			r := &c.states[i]
+			c.w.Arena.DecodeStateIn(c.store.get(r.off, r.n), curVals)
+		} else {
+			curVals = c.load(i)
+		}
 		c.w.Level = int64(cur.level)
 		succ = 0
 		newCount = 0

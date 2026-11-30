@@ -597,7 +597,7 @@ func (cs *compScope) apply(x *ast.Apply) Node {
 		return &nPrime{base{sp, max(LAction, a.level())}, a}
 	case "UNCHANGED":
 		a := cs.expr(x.Args[0])
-		return &nUnchanged{base{sp, LAction}, a}
+		return &nUnchanged{base: base{sp, LAction}, x: a}
 	case "ENABLED":
 		a := cs.expr(x.Args[0])
 		return &nEnabled{base{sp, LState}, a}

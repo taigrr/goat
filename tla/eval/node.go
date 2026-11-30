@@ -3,9 +3,10 @@
 package eval
 
 import (
+	"sync/atomic"
+
 	"github.com/taigrr/goat/tla/ast"
 	"github.com/taigrr/goat/tla/value"
-	"sync/atomic"
 )
 
 // Level of an expression: constant, state, action, temporal.
@@ -287,6 +288,13 @@ type nIn struct {
 type nUnchanged struct {
 	base
 	x Node
+	uc
+}
+
+// uc caches the variables of an UNCHANGED operand (0 unknown, 1 variables, 2 not variables).
+type uc struct {
+	state atomic.Int32
+	vars  []int
 }
 
 type nEnabled struct {
@@ -296,6 +304,7 @@ type nEnabled struct {
 
 type nActionSub struct {
 	base
+	uc
 	box       bool
 	action    Node
 	sub       Node

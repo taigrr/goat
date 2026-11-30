@@ -380,7 +380,17 @@ func init() { coreOps = coreOpTable() }
 func coreOpTable() map[string]builtinFn {
 	return map[string]builtinFn{
 		`\cup`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a, b := argSet(eval(args[0], env, c), 0, `\cup`), argSet(eval(args[1], env, c), 1, `\cup`)
+			a := argSet(eval(args[0], env, c), 0, `\cup`)
+			if sa, ok := a.(*value.Set); ok && homogeneous(sa) {
+				if se, ok := args[1].(*nSetEnum); ok && len(se.elems) == 1 {
+					// S \cup {e}: insert without building {e}
+					e := eval(se.elems[0], env, c)
+					if len(sa.Elems) == 0 || value.KindClass(sa.Elems[0]) == value.KindClass(e) {
+						return value.Insert(sa, e)
+					}
+				}
+			}
+			b := argSet(eval(args[1], env, c), 1, `\cup`)
 			return union(a, b)
 		},
 		`\cap`: func(c *Ctx, env *Env, args []Node) value.Value {
@@ -401,7 +411,16 @@ func coreOpTable() map[string]builtinFn {
 			return &value.Set{Elems: out}
 		},
 		`\`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a, b := argSet(eval(args[0], env, c), 0, `\`), argSet(eval(args[1], env, c), 1, `\`)
+			a0 := argSet(eval(args[0], env, c), 0, `\`)
+			if sa, ok := a0.(*value.Set); ok && homogeneous(sa) {
+				if se, ok := args[1].(*nSetEnum); ok && len(se.elems) == 1 {
+					e := eval(se.elems[0], env, c)
+					if len(sa.Elems) == 0 || value.KindClass(sa.Elems[0]) == value.KindClass(e) {
+						return value.Remove(sa, e)
+					}
+				}
+			}
+			a, b := a0, argSet(eval(args[1], env, c), 1, `\`)
 			if !isEnumerable(a) {
 				return &value.LazySet{Member: func(v value.Value) bool { return value.Member(v, a) && !value.Member(v, b) },
 					Print: func() string { return value.String(a) + " \\ " + value.String(b) }}

@@ -86,7 +86,10 @@ type Worker struct {
 	NoCopy bool
 	// Scratch is a buffer for the checker's use.
 	Scratch []byte
-	gen     *gen
+	// Arena and StateBuf hold the decoded state being expanded (see value.Arena).
+	Arena    value.Arena
+	StateBuf []value.Value
+	gen      *gen
 }
 
 // LoadError is an error found while loading a specification.

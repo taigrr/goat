@@ -2,7 +2,6 @@ package eval
 
 import (
 	"strings"
-	"sync"
 
 	"github.com/taigrr/goat/tla/ast"
 	"github.com/taigrr/goat/tla/value"
@@ -249,13 +248,13 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 		}
 	case *nUnchanged:
 		if !g.init {
-			g.unchanged(x.x, env, k)
+			g.unchangedC(&x.uc, x.x, env, k)
 			return
 		}
 	case *nActionSub:
 		if !g.init && x.box {
 			g.run(x.action, env, k)
-			g.unchanged(x.sub, env, k)
+			g.unchangedC(&x.uc, x.sub, env, k)
 			return
 		}
 		if !g.init {
@@ -272,36 +271,29 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 	}
 }
 
-// unchangedCache memoizes the variables of UNCHANGED operands (they depend only on the node).
-var unchangedCache sync.Map // Node -> []int, or notVars
-
-type notVars struct{}
-
-func cachedUnchangedVars(n Node, env *Env) ([]int, bool) {
-	if v, ok := unchangedCache.Load(n); ok {
-		if vs, ok := v.([]int); ok {
-			return vs, true
+// unchanged treats UNCHANGED e as e' = e for each variable of e.
+func (g *gen) unchangedC(u *uc, n Node, env *Env, k *cont) {
+	switch u.state.Load() {
+	case 1:
+		g.unchangedVars(u.vars, k)
+		return
+	case 0:
+		if vs, ok := unchangedVars(n, env); ok {
+			u.vars = vs
+			u.state.Store(1)
+			g.unchangedVars(vs, k)
+			return
 		}
-		return nil, false
+		if _, local := n.(*nLocal); !local {
+			u.state.Store(2)
+		}
 	}
-	vs, ok := unchangedVars(n, env)
-	if ok {
-		unchangedCache.Store(n, vs)
-	} else if _, local := n.(*nLocal); !local {
-		unchangedCache.Store(n, notVars{})
+	if evalBool(&nUnchanged{base: base{n.span(), LAction}, x: n}, env, g.c) {
+		g.k(k)
 	}
-	return vs, ok
 }
 
-// unchanged treats UNCHANGED e as e' = e for each variable of e.
-func (g *gen) unchanged(n Node, env *Env, k *cont) {
-	vars, ok := cachedUnchangedVars(n, env)
-	if !ok {
-		if evalBool(&nUnchanged{base{n.span(), LAction}, n}, env, g.c) {
-			g.k(k)
-		}
-		return
-	}
+func (g *gen) unchangedVars(vars []int, k *cont) {
 	var buf [16]int
 	assigned := buf[:0]
 	for _, idx := range vars {

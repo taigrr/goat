@@ -191,7 +191,12 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 	exp = &expansion{succs: make([]succ, 0, 8)}
 	w.NoCopy = true
 	defer func() { w.NoCopy = false }()
-	vals := value.DecodeState(c.store.get(it.off, it.n), len(s.Vars))
+	w.Arena.Reset()
+	if len(w.StateBuf) != len(s.Vars) {
+		w.StateBuf = make([]value.Value, len(s.Vars))
+	}
+	vals := w.StateBuf
+	w.Arena.DecodeStateIn(c.store.get(it.off, it.n), vals)
 	defer func() {
 		if r := recover(); r != nil {
 			if r == value.ErrNewString {

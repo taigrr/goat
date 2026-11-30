@@ -169,3 +169,118 @@ func HashBytes(b []byte) uint64 {
 	}
 	return splitmix(h ^ w ^ uint64(len(b))<<59)
 }
+
+// Arena hands out the values decoded for one state; Reset reuses its memory. Values from an
+// arena must not be kept after the arena is reset.
+type Arena struct {
+	vals   [][]Value
+	vc, vi int
+	sets   [][]Set
+	sc, si int
+	tups   [][]Tuple
+	tc, ti int
+}
+
+const arenaChunk = 4096
+
+// Reset makes all memory of the arena available again.
+func (a *Arena) Reset() { a.vc, a.vi, a.sc, a.si, a.tc, a.ti = 0, 0, 0, 0, 0, 0 }
+
+func (a *Arena) slice(n int) []Value {
+	if n > arenaChunk {
+		return make([]Value, n)
+	}
+	if a.vc == len(a.vals) {
+		a.vals = append(a.vals, make([]Value, arenaChunk))
+	}
+	if a.vi+n > arenaChunk {
+		a.vc++
+		a.vi = 0
+		if a.vc == len(a.vals) {
+			a.vals = append(a.vals, make([]Value, arenaChunk))
+		}
+	}
+	s := a.vals[a.vc][a.vi : a.vi+n : a.vi+n]
+	a.vi += n
+	return s
+}
+
+func (a *Arena) set() *Set {
+	if a.sc == len(a.sets) {
+		a.sets = append(a.sets, make([]Set, 512))
+	}
+	s := &a.sets[a.sc][a.si]
+	a.si++
+	if a.si == 512 {
+		a.sc, a.si = a.sc+1, 0
+	}
+	return s
+}
+
+func (a *Arena) tuple() *Tuple {
+	if a.tc == len(a.tups) {
+		a.tups = append(a.tups, make([]Tuple, 512))
+	}
+	t := &a.tups[a.tc][a.ti]
+	a.ti++
+	if a.ti == 512 {
+		a.tc, a.ti = a.tc+1, 0
+	}
+	return t
+}
+
+// DecodeIn decodes one value using the arena.
+func (a *Arena) DecodeIn(buf []byte) (Value, []byte) {
+	t := buf[0]
+	switch t {
+	case tSet, tTuple:
+		n, k := binary.Uvarint(buf[1:])
+		buf = buf[1+k:]
+		es := a.slice(int(n))
+		for i := range es {
+			es[i], buf = a.DecodeIn(buf)
+		}
+		if t == tSet {
+			s := a.set()
+			s.Elems = es
+			return s, buf
+		}
+		tu := a.tuple()
+		tu.Elems = es
+		return tu, buf
+	case tRecord, tFunc:
+		// rarer: allocate normally, but decode children in the arena
+		return decodeWith(buf, a)
+	}
+	return Decode(buf)
+}
+
+func decodeWith(buf []byte, a *Arena) (Value, []byte) {
+	t := buf[0]
+	buf = buf[1:]
+	n, k := binary.Uvarint(buf)
+	buf = buf[k:]
+	if t == tRecord {
+		r := &Record{Names: make([]Str, n), Vals: a.slice(int(n))}
+		for i := range r.Names {
+			id, k := binary.Uvarint(buf)
+			buf = buf[k:]
+			r.Names[i] = Str(id)
+			r.Vals[i], buf = a.DecodeIn(buf)
+		}
+		return r, buf
+	}
+	f := &Func{Keys: a.slice(int(n)), Vals: a.slice(int(n))}
+	for i := range f.Keys {
+		f.Keys[i], buf = a.DecodeIn(buf)
+		f.Vals[i], buf = a.DecodeIn(buf)
+	}
+	return f, buf
+}
+
+// DecodeStateIn decodes a state with the arena.
+func (a *Arena) DecodeStateIn(buf []byte, st []Value) {
+	for i := range st {
+		st[i], buf = a.DecodeIn(buf)
+	}
+}
