@@ -29,7 +29,7 @@ type opInfo struct {
 }
 
 var infixOps = map[string]opInfo{
-	`=>`: {1, 1, false},
+	`=>`:   {1, 1, false},
 	`-+->`: {2, 2, false}, `~>`: {2, 2, false}, `<=>`: {2, 2, false},
 	`/\`: {3, 3, true}, `\/`: {3, 3, true},
 	`#`: {5, 5, false}, `-|`: {5, 5, false}, `::=`: {5, 5, false}, `:=`: {5, 5, false}, `<`: {5, 5, false},
@@ -42,8 +42,8 @@ var infixOps = map[string]opInfo{
 	`\subseteq`: {5, 5, false}, `\succ`: {5, 5, false}, `\succeq`: {5, 5, false}, `\supset`: {5, 5, false},
 	`\supseteq`: {5, 5, false}, `|-`: {5, 5, false}, `|=`: {5, 5, false},
 	`\cdot`: {5, 14, true},
-	`@@`: {6, 6, true},
-	`:>`: {7, 7, false}, `<:`: {7, 7, false},
+	`@@`:    {6, 6, true},
+	`:>`:    {7, 7, false}, `<:`: {7, 7, false},
 	`\`: {8, 8, false}, `\cap`: {8, 8, true}, `\cup`: {8, 8, true},
 	`...`: {9, 9, false}, `..`: {9, 9, false},
 	`!!`: {9, 13, false}, `##`: {9, 13, true}, `$`: {9, 13, true}, `$$`: {9, 13, true}, `??`: {9, 13, true},
@@ -51,7 +51,7 @@ var infixOps = map[string]opInfo{
 	`\wr`: {9, 14, false},
 	`(+)`: {10, 10, true}, `+`: {10, 10, true}, `++`: {10, 10, true},
 	`%`: {10, 11, false}, `%%`: {10, 11, true}, `|`: {10, 11, true}, `||`: {10, 11, true},
-	`\X`: {10, 13, false},
+	`\X`:  {10, 13, false},
 	`(-)`: {11, 11, true}, `-`: {11, 11, true}, `--`: {11, 11, true},
 	`&`: {13, 13, true}, `&&`: {13, 13, true}, `(.)`: {13, 13, true}, `(/)`: {13, 13, false},
 	`(\X)`: {13, 13, true}, `*`: {13, 13, true}, `**`: {13, 13, true}, `/`: {13, 13, false},
@@ -1465,4 +1465,3 @@ func (p *parser) bracketExpr() (ast.Expr, error) {
 	}
 	return &ast.ActionSub{Span: span(t.Pos, p.prevEnd()), Box: true, Action: e, Sub: sub}, nil
 }
-

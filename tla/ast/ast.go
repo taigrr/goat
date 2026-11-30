@@ -109,15 +109,15 @@ type SubModule struct {
 	Module *Module
 }
 
-func (*Constants) unit()  {}
-func (*Variables) unit()  {}
-func (*OpDef) unit()      {}
-func (*FuncDef) unit()    {}
-func (*Instance) unit()   {}
-func (*Assume) unit()     {}
-func (*Theorem) unit()    {}
-func (*Recursive) unit()  {}
-func (*SubModule) unit()  {}
+func (*Constants) unit()           {}
+func (*Variables) unit()           {}
+func (*OpDef) unit()               {}
+func (*FuncDef) unit()             {}
+func (*Instance) unit()            {}
+func (*Assume) unit()              {}
+func (*Theorem) unit()             {}
+func (*Recursive) unit()           {}
+func (*SubModule) unit()           {}
 func (s *SubModule) GetSpan() Span { return s.Module.Span }
 
 // Expr is an expression.
