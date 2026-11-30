@@ -389,6 +389,10 @@ func coreOpTable() map[string]builtinFn {
 			if !isEnumerable(a) && isEnumerable(b) {
 				a, b = b, a
 			}
+			if !isEnumerable(a) {
+				return &value.LazySet{Member: func(v value.Value) bool { return value.Member(v, a) && value.Member(v, b) },
+					Print: func() string { return value.String(a) + " \\cap " + value.String(b) }}
+			}
 			for _, e := range value.Enumerate(a).Elems {
 				if value.Member(e, b) {
 					out = append(out, e)
@@ -398,6 +402,10 @@ func coreOpTable() map[string]builtinFn {
 		},
 		`\`: func(c *Ctx, env *Env, args []Node) value.Value {
 			a, b := argSet(eval(args[0], env, c), 0, `\`), argSet(eval(args[1], env, c), 1, `\`)
+			if !isEnumerable(a) {
+				return &value.LazySet{Member: func(v value.Value) bool { return value.Member(v, a) && !value.Member(v, b) },
+					Print: func() string { return value.String(a) + " \\ " + value.String(b) }}
+			}
 			if sa, ok := a.(*value.Set); ok {
 				if sb, ok := b.(*value.Set); ok && homogeneous(sa) && homogeneous(sb) &&
 					(len(sa.Elems) == 0 || len(sb.Elems) == 0 || value.KindClass(sa.Elems[0]) == value.KindClass(sb.Elems[0])) {
@@ -492,6 +500,8 @@ func isEnumerable(v value.Value) bool {
 	switch x := v.(type) {
 	case *value.NamedSet, *value.SeqSet:
 		return false
+	case *value.LazySet:
+		return x.Member == nil
 	case *value.FuncSet:
 		return isEnumerable(x.Dom) && isEnumerable(x.Rng)
 	case *value.Subset:

@@ -616,10 +616,7 @@ func Member(x, s Value) bool {
 	case *Interval:
 		n, ok := x.(Int)
 		if !ok {
-			if x.Kind() == KModel {
-				return false
-			}
-			Fail("Attempted to check if the value:\n%s\nis an element of %s.", String(x), String(s))
+			return false
 		}
 		return int64(n) >= set.Lo && int64(n) <= set.Hi
 	case *NamedSet:

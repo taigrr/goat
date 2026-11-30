@@ -144,6 +144,31 @@ func eval(n Node, env *Env, c *Ctx) value.Value {
 		}
 		return value.NewSet(elems)
 	case *nSetFilter:
+		if x.bound.set != nil {
+			if base := eval(x.bound.set, env, c); !isEnumerable(base) {
+				// a filter of an infinite set: only membership can be decided
+				pred, b := x.pred, x.bound
+				return &value.LazySet{
+					Member: func(v value.Value) bool {
+						if !value.Member(v, base) {
+							return false
+						}
+						var vals []value.Value
+						if b.tuple {
+							t, ok := v.(*value.Tuple)
+							if !ok || len(t.Elems) != len(b.names) {
+								return false
+							}
+							vals = t.Elems
+						} else {
+							vals = []value.Value{v}
+						}
+						return evalBool(pred, push(env, vals...), c)
+					},
+					Print: func() string { return "{x \\in " + value.String(base) + " : ...}" },
+				}
+			}
+		}
 		var out []value.Value
 		forBindings([]cBound{x.bound}, env, c, func(e *Env) bool {
 			if evalBool(x.pred, e, c) {

@@ -33,6 +33,7 @@ type Spec struct {
 	VarOrder []int // the order TLC prints variables in
 
 	root      *modScope
+	embedded  map[string]bool
 	modules   map[string]*ast.Module
 	readOrder []string
 
@@ -275,6 +276,11 @@ func (s *Spec) readModule(name string) *ast.Module {
 	s.modules[name] = m
 	if !embedded {
 		s.readOrder = append(s.readOrder, name)
+	} else {
+		if s.embedded == nil {
+			s.embedded = map[string]bool{}
+		}
+		s.embedded[name] = true
 	}
 	return m
 }
@@ -463,6 +469,11 @@ func (s *Spec) addUnit(scope *modScope, mod *ast.Module, u ast.Unit, tr *symTrac
 		}
 	case *ast.OpDef:
 		track(x.Name, -1)
+		if b, ok := overrides[mod.Name][x.Name]; ok && s.embedded[mod.Name] {
+			scope.add(x.Name, &sym{kind: symDef, name: x.Name, def: &Def{Name: x.Name, Module: mod.Name, builtin: b.fn,
+				builtinLevel: b.level, Params: x.Params, Local: x.Local}})
+			return
+		}
 		scope.add(x.Name, &sym{kind: symDef, name: x.Name, def: &Def{Name: x.Name, Module: mod.Name, Params: x.Params,
 			BodySpan: x.Body.GetSpan(), opDef: x, scope: scope, Local: x.Local}})
 	case *ast.FuncDef:

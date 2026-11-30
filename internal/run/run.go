@@ -142,6 +142,10 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		if res == "" {
 			continue
 		}
+		if os.Getenv("EVERYSTATE_GO_ALLASSUME") != "" {
+			fmt.Fprintln(out, "ASSUME FAILED: "+res)
+			continue
+		}
 		if o.JSON {
 			out.Write(trace.JSON(s, &check.Result{Status: check.StatusAssumption, Message: res}))
 			out.WriteByte('\n')

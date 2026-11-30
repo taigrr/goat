@@ -242,6 +242,9 @@ func NewLazySet(force func() *Set) *LazySet { return &LazySet{force: force} }
 
 // Force enumerates the set.
 func (l *LazySet) Force() *Set {
+	if l.force == nil {
+		Fail("Attempted to enumerate a set of the form {x \\in S : P} where S is infinite.")
+	}
 	l.once.Do(func() { l.set = l.force() })
 	return l.set
 }
