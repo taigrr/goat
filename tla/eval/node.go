@@ -3,9 +3,9 @@
 package eval
 
 import (
-	"sync/atomic"
 	"github.com/taigrr/goat/tla/ast"
 	"github.com/taigrr/goat/tla/value"
+	"sync/atomic"
 )
 
 // Level of an expression: constant, state, action, temporal.
