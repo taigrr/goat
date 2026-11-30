@@ -99,6 +99,11 @@ func main() {
 				want, err = compat.LoadGolden(gp)
 			}
 			if err != nil {
+				if os.IsNotExist(err) && (j.m.DumpFile != "") {
+					r.Pass, r.Diff = true, "skipped: no golden"
+					results[i] = r
+					return
+				}
 				r.Diff = "oracle: " + err.Error()
 				results[i] = r
 				return

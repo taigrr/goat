@@ -1,0 +1,4 @@
+{
+ "exit": 150,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file T.tla\nline 5, col 13 to line 5, col 19 of module T\n\nCannot find label `other'.\nError: Parsing or semantic analysis failed.\nFinished in D\n\n--- __graph.dot\n"
+}

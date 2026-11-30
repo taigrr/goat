@@ -73,6 +73,18 @@ func runCLI(args []string, out *bufio.Writer) int {
 			o.Config = args[i]
 		case a == "-deadlock":
 			o.NoDeadlock = true
+		case a == "-dump":
+			if i+1 < len(args) && strings.HasPrefix(args[i+1], "dot") {
+				i++
+				o.DumpDot = true
+				o.DumpLabels = strings.Contains(args[i], "actionlabels")
+			}
+			if i+1 >= len(args) {
+				fmt.Fprintln(out, "Error: Error: A file name for dumping states required.")
+				return 1
+			}
+			i++
+			o.DumpFile = args[i]
 		case a == "-lncheck":
 			if i+1 >= len(args) {
 				fmt.Fprintln(out, "Error: Error: expect a strategy such as final for -lncheck option.")

@@ -1,0 +1,4 @@
+{
+ "exit": 150,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file T.tla\nLabel lab must contain formal parameter `i'.\nError: Parsing or semantic analysis failed.\nFinished in D\n\n--- __states.dump\n"
+}

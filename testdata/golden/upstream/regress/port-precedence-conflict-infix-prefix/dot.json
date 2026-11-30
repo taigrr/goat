@@ -1,0 +1,4 @@
+{
+ "exit": 150,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file PrecConflict2.tla\n***Parse Error***\n  Precedence conflict between ops * in block line 7, col 30 to line 7, col 30 of module PrecConflict2 and -..\nError: Parsing or semantic analysis failed.\nFinished in D\n\n--- __graph.dot\n"
+}

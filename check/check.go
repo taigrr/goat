@@ -48,6 +48,8 @@ type Options struct {
 	LnCheck string
 	// LnFirst is the number of expanded states at the first periodic check (default 65536).
 	LnFirst int64
+	// Dump, if set, receives the state graph (the search is then sequential).
+	Dump *Dump
 	// OnInitDone, if set, is called when the initial states have been computed.
 	OnInitDone func(distinct int64)
 }
@@ -122,6 +124,8 @@ type checker struct {
 	invs     []eval.Pred
 
 	scratch   []byte
+	dump      *dumper
+	ids       []uint64 // fingerprints by state index (for -dump)
 	live      bool
 	nextLive  int64
 	expanded  []bool
@@ -263,6 +267,8 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		}
 	}()
 	deadlock := s.CheckDeadlock && !opts.NoDeadlock
+	c.dumpStart()
+	defer c.dumpEnd()
 	c.live = len(s.Temporal) > 0 && opts.LnCheck != "off"
 	c.nextLive = opts.LnFirst
 	if c.nextLive <= 0 {
@@ -301,6 +307,10 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 			}
 			idx := c.addState(enc, -1, -1, 1)
 			c.seen[f] = idx
+			if c.dump != nil {
+				c.ids = append(c.ids, f)
+				c.dumpNode(idx, st, true)
+			}
 			c.depth = 1
 			c.queue = append(c.queue, idx)
 			for _, p := range c.invs {
@@ -317,7 +327,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		opts.OnInitDone(c.initCnt)
 	}
 
-	if opts.Workers > 1 && !orderDependent(s) && len(c.otf) == 0 {
+	if opts.Workers > 1 && !orderDependent(s) && len(c.otf) == 0 && c.dump == nil {
 		if !c.live && os.Getenv("EVERYSTATE_GO_COMMITTER") == "" {
 			return c.runLevels(ctx, deadlock)
 		}
@@ -357,11 +367,17 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		enc, f := c.encode(next)
 		if old, dup := c.seen[f]; dup {
 			c.recordEdge(i, old, int32(ai))
+			c.dumpEdge(i, old, ai)
 			c.checkActions(curVals, next, i, ai)
 			return true
 		}
 		idx = c.addState(enc, i, int32(ai), cur.level+1)
 		c.seen[f] = idx
+		if c.dump != nil {
+			c.ids = append(c.ids, f)
+			c.dumpEdge(i, idx, ai)
+			c.dumpNode(idx, next, false)
+		}
 		c.recordEdge(i, idx, int32(ai))
 		newCount++
 		if int64(cur.level+1) > c.depth {

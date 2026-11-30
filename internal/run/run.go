@@ -46,6 +46,9 @@ type Options struct {
 	NoDeadlock bool
 	JSON       bool
 	Workers    int
+	// DumpFile receives the state graph (-dump); DumpDot writes GraphViz.
+	DumpFile            string
+	DumpDot, DumpLabels bool
 	// LnCheck is when temporal properties are checked: default, final or off.
 	LnCheck string
 	// Simulate generates random behaviours instead of exploring all states.
@@ -153,6 +156,20 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 	s.SetOutput(func(line string) {
 		fmt.Fprintln(out, line)
 	})
+	var dump *check.Dump
+	if o.DumpFile != "" {
+		name := o.DumpFile
+		if !o.DumpDot && !strings.HasSuffix(name, ".dump") {
+			name += ".dump"
+		}
+		f, err := os.Create(name)
+		if err != nil {
+			fmt.Fprintf(out, "Error: %v\n", err)
+			return Outcome{Exit: exitError, Spec: s}
+		}
+		defer f.Close()
+		dump = &check.Dump{W: f, Dot: o.DumpDot, ActionLabels: o.DumpLabels}
+	}
 	for _, a := range s.Assumes {
 		t0 := time.Now()
 		res := checkAssume(s, a)
@@ -174,6 +191,9 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 			fmt.Fprintln(out, "Error: "+res)
 			finish()
 		}
+		if dump != nil && dump.Dot {
+			io.WriteString(dump.W, "strict digraph DiskGraph {\nnodesep=0.35;\nsubgraph cluster_graph {\ncolor=\"white\";\n}\n}\n")
+		}
 		return Outcome{Exit: exitAssumption, Spec: s, AssumeMessage: res, Result: &check.Result{Status: check.StatusAssumption, Message: res}}
 	}
 	if text {
@@ -191,7 +211,7 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 			fmt.Fprintln(out, "Computing initial states...")
 		}
 	}
-	opts := check.Options{Workers: o.Workers, NoDeadlock: o.NoDeadlock, Progress: o.Progress, LnCheck: o.LnCheck}
+	opts := check.Options{Workers: o.Workers, NoDeadlock: o.NoDeadlock, Progress: o.Progress, LnCheck: o.LnCheck, Dump: dump}
 	for _, k := range []string{"GOAT_LNCHECK_FIRST", "EVERYSTATE_LNCHECK_FIRST"} {
 		if v, err := strconv.ParseInt(os.Getenv(k), 10, 64); err == nil && v > 0 {
 			opts.LnFirst = v

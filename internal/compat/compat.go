@@ -33,14 +33,34 @@ type Case struct {
 type Mode struct {
 	Name  string
 	Flags []string
+	// DumpFile, when set, is written by the run (via its flags) and appended to the output,
+	// with fingerprints renumbered by first appearance.
+	DumpFile string
 	// Golden names the recorded mode this one is compared with ("" = Name).
 	Golden string
 }
 
 // Modes are the output flavours that can be compared.
-var Modes = []Mode{{"text", nil, ""}, {"json", []string{"-json"}, ""},
-	{"text-w8", []string{"-workers", "8"}, "text"}, {"json-w8", []string{"-json", "-workers", "8"}, "json"},
-	{"json-w32", []string{"-json", "-workers", "32"}, "json"}}
+var Modes = []Mode{{"text", nil, "", ""}, {"json", []string{"-json"}, "", ""},
+	{"text-w8", []string{"-workers", "8"}, "", "text"}, {"json-w8", []string{"-json", "-workers", "8"}, "", "json"},
+	{"json-w32", []string{"-json", "-workers", "32"}, "", "json"},
+	{"dot", []string{"-dump", "dot,actionlabels", "__graph.dot"}, "__graph.dot", ""},
+	{"dump", []string{"-dump", "__states"}, "__states.dump", ""}}
+
+var fingerprint = regexp.MustCompile(`-?\d{8,}`)
+
+// renumber replaces fingerprints (node names of a dot graph) by their order of appearance.
+func renumber(s string) string {
+	ids := map[string]string{}
+	return fingerprint.ReplaceAllStringFunc(s, func(k string) string {
+		if v, ok := ids[k]; ok {
+			return v
+		}
+		v := fmt.Sprintf("N%d", len(ids))
+		ids[k] = v
+		return v
+	})
+}
 
 // Output is the normalized result of one run.
 type Output struct {
@@ -105,6 +125,10 @@ func Run(ctx context.Context, bin string, c Case, m Mode, timeout time.Duration)
 	cmd.Stderr = &buf
 	err = cmd.Run()
 	out := Output{Stdout: Normalize(buf.String(), tmp)}
+	if m.DumpFile != "" {
+		b, _ := os.ReadFile(filepath.Join(tmp, m.DumpFile))
+		out.Stdout += "\n--- " + m.DumpFile + "\n" + renumber(string(b))
+	}
 	var ee *exec.ExitError
 	switch {
 	case ctx.Err() != nil:

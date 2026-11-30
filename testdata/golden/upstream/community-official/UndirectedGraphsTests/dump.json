@@ -1,0 +1,4 @@
+{
+ "exit": 0,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file tests/UndirectedGraphsTests.tla\nSemantic processing of module Folds\nSemantic processing of module Functions\nSemantic processing of module FiniteSetsExt\nSemantic processing of module SequencesExt\nSemantic processing of module UndirectedGraphs\nSemantic processing of module UndirectedGraphsTests\nStarting... (T)\n\"UndirectedGraphsTests\"\nComputing initial states...\nFinished computing initial states: 0 distinct states generated at T.\nModel checking completed. No error has been found.\n  Estimates of the probability that TLC did not check all reachable states\n  because two distinct states had the same fingerprint:\n  calculated (optimistic):  val = 0.0\n0 states generated, 0 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 0.\nFinished in D\n\n--- __states.dump\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 10,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file tests/FiniteSetsExtTests.tla\nSemantic processing of module Folds\nSemantic processing of module Functions\nSemantic processing of module FiniteSetsExt\nSemantic processing of module FiniteSetsExtTests\nStarting... (T)\n\"FiniteSetsExtTests\"\n\nAssertion failed:\n\"Attempted to compute the value of an expression of form\\nCHOOSE x \\\\in S: P, but no element of S satisfied P.\\nline 163, col 26 to line 164, col 64 of module FiniteSetsExt\"\n!=\n\"Attempted to compute the value of an expression of form\\nCHOOSE x \\\\in S: P, but no element of S satisfied P.\"\n\nComputing initial states...\nError: Assumption line 84, col 8 to line 86, col 55 of module FiniteSetsExtTests is false.\nFinished in D\n\n--- __states.dump\n"
+}

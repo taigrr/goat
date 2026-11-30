@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file ActionName.tla\nSemantic processing of module ActionName\nStarting... (T)\nComputing initial states...\nFinished computing initial states: 1 distinct state generated at T.\nError: Invariant Small is violated.\nError: The behavior up to this point is:\nState 1: \u003cInitial predicate\u003e\nn = 0\n\nState 2: \u003cRun(TRUE) line 4, col 16 to line 4, col 34 of module ActionName\u003e\nn = 1\n\n2 states generated, 2 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 2.\nFinished in D\n\n--- __graph.dot\nstrict digraph DiskGraph {\nnodesep=0.35;\nsubgraph cluster_graph {\ncolor=\"white\";\nN0 [label=\"n = 0\",style = filled]\nN0 -\u003e N1 [label=\"Run(TRUE)\",color=\"black\",fontcolor=\"black\"];\nN1 [label=\"n = 1\"];\n{rank = same; N0;}\n}\n}\n"
+}
