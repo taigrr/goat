@@ -2,6 +2,7 @@ package eval
 
 import (
 	"strings"
+	"sync"
 
 	"github.com/taigrr/everystate-go/tla/ast"
 	"github.com/taigrr/everystate-go/tla/value"
@@ -193,8 +194,29 @@ func (g *gen) assign(idx int, v value.Value, k func()) {
 }
 
 // unchanged treats UNCHANGED e as e' = e for each variable of e.
+// unchangedCache memoizes the variables of UNCHANGED operands (they depend only on the node).
+var unchangedCache sync.Map // Node -> []int (nil slice stored as notVars)
+
+type notVars struct{}
+
+func cachedUnchangedVars(n Node, env *Env) ([]int, bool) {
+	if v, ok := unchangedCache.Load(n); ok {
+		if vs, ok := v.([]int); ok {
+			return vs, true
+		}
+		return nil, false
+	}
+	vs, ok := unchangedVars(n, env)
+	if ok {
+		unchangedCache.Store(n, vs)
+	} else if _, local := n.(*nLocal); !local {
+		unchangedCache.Store(n, notVars{})
+	}
+	return vs, ok
+}
+
 func (g *gen) unchanged(n Node, env *Env, k func()) {
-	vars, ok := unchangedVars(n, env)
+	vars, ok := cachedUnchangedVars(n, env)
 	if !ok {
 		if evalBool(&nUnchanged{base{n.span(), LAction}, n}, env, g.c) {
 			k()
