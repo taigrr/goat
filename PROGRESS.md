@@ -18,7 +18,7 @@ not read or translated. Its test inputs are vendored under testdata/upstream/ wi
 - [x] M2 evaluator, sequential BFS, invariants, deadlock (DocQueue 11-step trace, byte-identical)
 - [x] M3 parallel BFS, deterministic traces, benchmarks (bench/bench.py)
 - [x] M4 liveness and fairness
-- [ ] M5 MCP server, library API, docs
+- [x] M5 MCP server, library API, docs
 - [ ] M6 coverage toward >=95% parity
 
 ## Baseline (M0)
@@ -96,3 +96,10 @@ Above ~8 workers the committer and spinning workers limit scaling.
   big N=90 761k: w1 2.52/1.50, w32 0.355/0.296
 - Sequential evaluator is still ~1.7x slower than everystate; the next big step is compiling the
   AST to closures (or a register VM) instead of the interface type switch.
+
+## M5
+- Library: root package `everystate` (Check, CheckSource, Parse, Validate; Result mirrors -json
+  plus ExitCode and Output). internal/run holds the CLI's check flow, shared by all front ends.
+- MCP: cmd/everystate-mcp (official go-sdk v1.8.0): check_spec, parse_spec, validate_spec; tested
+  with in-memory transports. Only this binary pulls the SDK.
+- README rewritten; examples/library.

@@ -9,7 +9,6 @@ type LazyFunc struct {
 	Fn   func(Value) Value
 	mu   sync.Mutex
 	full Value
-	busy bool
 }
 
 func (*LazyFunc) Kind() Kind { return KFunc }

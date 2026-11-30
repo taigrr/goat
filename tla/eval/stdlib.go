@@ -37,14 +37,6 @@ func StdModuleExports(name string) ([]string, bool) {
 	return out, true
 }
 
-func vals(c *Ctx, env *Env, args []Node) []value.Value {
-	out := make([]value.Value, len(args))
-	for i, a := range args {
-		out[i] = eval(a, env, c)
-	}
-	return out
-}
-
 var ordinals = []string{"first", "second", "third", "fourth", "fifth"}
 
 func argInt(v value.Value, i int, op string) int64 {

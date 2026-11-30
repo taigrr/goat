@@ -45,10 +45,6 @@ func (c *checker) succEdges(i int32) []liveEdge {
 
 // --- conditions ---
 
-type cond struct {
-	f *eval.LTL // temporal-free formula
-}
-
 func temporalFree(f *eval.LTL) bool {
 	switch f.Op {
 	case "box", "dia":

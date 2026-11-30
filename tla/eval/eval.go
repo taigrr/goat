@@ -36,8 +36,6 @@ func evalBool(n Node, env *Env, c *Ctx) bool {
 	return bool(b)
 }
 
-func (s *Spec) varName(i int) string { return s.Vars[i] }
-
 func eval(n Node, env *Env, c *Ctx) value.Value {
 	switch x := n.(type) {
 	case *nLit:

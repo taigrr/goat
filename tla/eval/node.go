@@ -53,11 +53,10 @@ func push(env *Env, vals ...value.Value) *Env { return &Env{vals: vals, up: env}
 
 // thunk is a lazily evaluated argument or LET definition (call by name).
 type thunk struct {
-	n    Node
-	env  *Env
-	ctx  *Ctx
-	val  value.Value
-	busy bool
+	n   Node
+	env *Env
+	ctx *Ctx
+	val value.Value
 }
 
 func (*thunk) Kind() value.Kind { return 255 }
@@ -224,11 +223,9 @@ type exceptPath struct {
 
 type nExcept struct {
 	base
-	fn      Node
-	paths   [][]exceptPath
-	vals    []Node // evaluated with @ in a frame slot
-	usesAt  []bool
-	atFrame bool
+	fn    Node
+	paths [][]exceptPath
+	vals  []Node // evaluated with @ in a frame slot
 }
 
 type nFuncApp struct {

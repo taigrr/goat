@@ -289,8 +289,7 @@ func (s *Spec) SemanticOrder() []string {
 			return
 		}
 		deps := append([]string(nil), m.Extends...)
-		var walk func(us []ast.Unit)
-		walk = func(us []ast.Unit) {
+		walk := func(us []ast.Unit) {
 			for _, u := range us {
 				if in, ok := u.(*ast.Instance); ok {
 					deps = append(deps, in.Module)
@@ -312,7 +311,6 @@ func (s *Spec) SemanticOrder() []string {
 type symTracker struct {
 	count   int
 	entries []trackedSym // tracked insertions (variables) with their insertion index
-	stdSeen map[string]bool
 	names   map[string]bool
 }
 

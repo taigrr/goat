@@ -6,6 +6,7 @@ export TMPDIR := /tmp
 build:
 	go build -o bin/everystate ./cmd/everystate
 	go build -o bin/compat ./cmd/compat
+	go build -o bin/everystate-mcp ./cmd/everystate-mcp
 test:
 	go test ./...
 lint:

@@ -291,14 +291,6 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 var errHaltVal any = &value.Error{Msg: "halt"}
 var errHalt = errHaltVal
 
-func predBool(v value.Value) bool {
-	b, ok := v.(value.Bool)
-	if !ok {
-		value.Fail("not a boolean")
-	}
-	return bool(b)
-}
-
 const batch = 8
 
 func (p *par) worker(id int) {
@@ -335,9 +327,6 @@ func (p *par) push(it qitem) { p.q.push(it) }
 
 // usesOrderDependentOps reports whether parallel speculation would change results.
 func orderDependent(s *eval.Spec) bool { return s.OrderDependent() }
-
-// defaultWorkers is used when Options.Workers asks for all cores.
-func defaultWorkers() int { return runtime.GOMAXPROCS(0) }
 
 func (c *checker) stopFailure(f *failure, kind, where string, tr []Step) {
 	switch e := f.val.(type) {

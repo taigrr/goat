@@ -311,3 +311,11 @@ func commas(n int64) string {
 	}
 	return string(out)
 }
+
+// Locked runs f while no check is running (the string table is shared).
+func Locked(f func()) {
+	mu.Lock()
+	defer mu.Unlock()
+	value.ResetIntern()
+	f()
+}

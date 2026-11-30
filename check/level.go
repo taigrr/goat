@@ -84,7 +84,6 @@ func (s *minSet) set(fp, v uint64) {
 // event is the first thing that stops the search inside one parent's expansion.
 type event struct {
 	succ int // index in the expansion, or -1 for an event after all successors
-	res  func() *Result
 }
 
 type parentResult struct {
