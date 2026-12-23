@@ -124,21 +124,13 @@ var moduleName = regexp.MustCompile(`-{4,}\s*MODULE\s+(\w+)`)
 // CheckSource checks a specification given as text. The modules are written to a temporary
 // directory for the duration of the check.
 func CheckSource(ctx context.Context, src Source, opts Options) (*Result, error) {
-	m := moduleName.FindStringSubmatch(src.Module)
-	if m == nil {
-		return nil, errors.New("goat: the module has no ---- MODULE Name ---- header")
-	}
-	dir, err := os.MkdirTemp("", "goat-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-	if err := writeSource(dir, m[1], src); err != nil {
-		return nil, err
-	}
-	opts.Spec = filepath.Join(dir, m[1]+".tla")
-	opts.Config = filepath.Join(dir, m[1]+".cfg")
-	return Check(ctx, opts)
+	var res *Result
+	err := withSource(src, func(spec, config string) (err error) {
+		opts.Spec, opts.Config = spec, config
+		res, err = Check(ctx, opts)
+		return err
+	})
+	return res, err
 }
 
 func parseJSON(out []byte, exit int) (*Result, error) {
@@ -165,6 +157,26 @@ func parseJSON(out []byte, exit int) (*Result, error) {
 	}
 	res.ExitCode = exit
 	return &res, nil
+}
+
+var errNoHeader = errors.New("goat: the module has no ---- MODULE Name ---- header")
+
+// withSource writes src to a temporary directory and calls fn with the paths of the root
+// module and its configuration.
+func withSource(src Source, fn func(spec, config string) error) error {
+	m := moduleName.FindStringSubmatch(src.Module)
+	if m == nil {
+		return errNoHeader
+	}
+	dir, err := os.MkdirTemp("", "goat-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
+	if err := writeSource(dir, m[1], src); err != nil {
+		return err
+	}
+	return fn(filepath.Join(dir, m[1]+".tla"), filepath.Join(dir, m[1]+".cfg"))
 }
 
 func writeSource(dir, root string, src Source) error {

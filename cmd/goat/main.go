@@ -182,7 +182,7 @@ func runCLI(args []string, out *bufio.Writer) int {
 }
 
 func conformCLI(args []string, out *bufio.Writer) int {
-	o := run.ConformOptions{Opts: conform.Options{Limit: 100000}}
+	o := run.ConformOptions{Opts: conform.Options{Limit: conform.DefaultLimit}}
 	num := func(i int, flag string) (int, bool) {
 		if i >= len(args) {
 			fmt.Fprintf(out, "Error: Error: expect an integer for %s option.\n", flag)

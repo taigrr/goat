@@ -2,8 +2,6 @@ package goat
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
 
 	"github.com/taigrr/goat/cfg"
 	"github.com/taigrr/goat/internal/run"
@@ -102,44 +100,30 @@ func Validate(src Source) (*Validation, error) {
 	if _, err := cfg.Parse(src.Config); err != nil {
 		return &Validation{Kind: "config", Message: err.Error()}, nil
 	}
-	dir, err := os.MkdirTemp("", "goat-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-	if err := os.WriteFile(filepath.Join(dir, m[1]+".tla"), []byte(src.Module), 0o644); err != nil {
-		return nil, err
-	}
-	for name, text := range src.Modules {
-		if filepath.Base(name) != name {
-			return nil, errors.New("goat: bad module name " + name)
-		}
-		if err := os.WriteFile(filepath.Join(dir, name+".tla"), []byte(text), 0o644); err != nil {
-			return nil, err
-		}
-	}
 	var v *Validation
-	run.Locked(func() {
-		s, err := eval.Load(filepath.Join(dir, m[1]+".tla"), src.Config)
-		if err != nil {
-			var le *eval.LoadError
-			if errors.As(err, &le) {
-				v = &Validation{Kind: le.Kind, Message: le.Msg}
-				return
-			}
-			v = &Validation{Kind: "error", Message: err.Error()}
-			return
-		}
-		v = &Validation{OK: true, Variables: s.Vars}
-		seen := map[string]bool{}
-		for _, a := range s.Actions {
-			if !seen[a.Name] {
-				seen[a.Name] = true
-				v.Actions = append(v.Actions, a.Name)
-			}
-		}
-		v.Invariants = s.Cfg.Invariants
-		v.Properties = s.Cfg.Properties
+	err := withSource(src, func(spec, _ string) error {
+		run.Locked(func() { v = load(spec, src.Config) })
+		return nil
 	})
-	return v, nil
+	return v, err
+}
+
+func load(spec, config string) *Validation {
+	s, err := eval.Load(spec, config)
+	if err != nil {
+		var le *eval.LoadError
+		if errors.As(err, &le) {
+			return &Validation{Kind: le.Kind, Message: le.Msg}
+		}
+		return &Validation{Kind: "error", Message: err.Error()}
+	}
+	v := &Validation{OK: true, Variables: s.Vars, Invariants: s.Cfg.Invariants, Properties: s.Cfg.Properties}
+	seen := map[string]bool{}
+	for _, a := range s.Actions {
+		if !seen[a.Name] {
+			seen[a.Name] = true
+			v.Actions = append(v.Actions, a.Name)
+		}
+	}
+	return v
 }

@@ -5,8 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 
 	"github.com/taigrr/goat/conform"
 	"github.com/taigrr/goat/internal/run"
@@ -57,7 +55,7 @@ func Conform(ctx context.Context, opts ConformOptions) (*ConformResult, error) {
 	}
 	limit := opts.Limit
 	if limit <= 0 {
-		limit = 100000
+		limit = DefaultConformLimit
 	}
 	ro := run.ConformOptions{Spec: opts.Spec, Config: opts.Config, Trace: "trace", TraceText: opts.Trace,
 		Opts: conform.Options{Hidden: opts.Hidden, Stutter: opts.Stutter, Behavior: opts.Behavior, Limit: limit, NoConstraints: opts.NoConstraints}}
@@ -91,19 +89,11 @@ func Conform(ctx context.Context, opts ConformOptions) (*ConformResult, error) {
 
 // ConformSource is Conform for a specification given as text.
 func ConformSource(ctx context.Context, src Source, opts ConformOptions) (*ConformResult, error) {
-	m := moduleName.FindStringSubmatch(src.Module)
-	if m == nil {
-		return nil, errors.New("goat: the module has no ---- MODULE Name ---- header")
-	}
-	dir, err := os.MkdirTemp("", "goat-")
-	if err != nil {
-		return nil, err
-	}
-	defer os.RemoveAll(dir)
-	if err := writeSource(dir, m[1], src); err != nil {
-		return nil, err
-	}
-	opts.Spec = filepath.Join(dir, m[1]+".tla")
-	opts.Config = filepath.Join(dir, m[1]+".cfg")
-	return Conform(ctx, opts)
+	var res *ConformResult
+	err := withSource(src, func(spec, config string) (err error) {
+		opts.Spec, opts.Config = spec, config
+		res, err = Conform(ctx, opts)
+		return err
+	})
+	return res, err
 }

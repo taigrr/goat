@@ -24,21 +24,21 @@ func (r *Report) JSON() string {
 	if r.Name != "" {
 		fmt.Fprintf(&b, `,"name":%s`, jsonQuote(r.Name))
 	}
-	if r.Message != "" && (r.Status != "trace-error" || true) {
+	if r.Message != "" {
 		fmt.Fprintf(&b, `,"message":%s`, jsonQuote(r.Message))
 	}
-	if r.Line > 0 && r.Status != "limit" {
+	if r.Line > 0 && r.Status != StatusLimit {
 		fmt.Fprintf(&b, `,"line":%d`, r.Line)
 	}
 	candidates := r.Candidates
-	if r.Status == "limit" {
+	if r.Status == StatusLimit {
 		candidates = 0
 	}
 	fmt.Fprintf(&b, `,"observations":%d,"ignored":%d,"matched":%d,"candidates":%d`, r.Obs, r.Ignored, r.Matched, candidates)
 	if r.Failed != nil {
 		fmt.Fprintf(&b, `,"failed":%s`, obsJSON(r.Failed))
 	}
-	if r.Status != "conforms" {
+	if r.Status != StatusConforms {
 		if r.LastMatched == nil {
 			b.WriteString(`,"lastMatched":null`)
 		} else {
@@ -145,14 +145,14 @@ func plural(n int, one, many string) string {
 func (r *Report) Text(w io.Writer) {
 	s := r.spec
 	switch r.Status {
-	case "trace-error":
+	case StatusTraceError:
 		if r.Line > 0 {
 			fmt.Fprintf(w, "Error: trace line %d: %s\n", r.Line, r.Message)
 		} else {
 			fmt.Fprintf(w, "Error: %s\n", r.Message)
 		}
 		return
-	case "conforms":
+	case StatusConforms:
 		fmt.Fprintf(w, "Trace conforms: %d %s matched; the recorded run is a behaviour of %s.\n", r.Obs, plural(r.Obs, "observation", "observations"), s.Name)
 		if r.Ignored > 0 {
 			fmt.Fprintf(w, "(%d trace %s without an \"action\" or \"state\" key ignored.)\n", r.Ignored, plural(r.Ignored, "entry", "entries"))
@@ -169,14 +169,14 @@ func (r *Report) Text(w io.Writer) {
 			r.writeBehavior(w)
 		}
 		return
-	case "invariant":
+	case StatusInvariant:
 		fmt.Fprintf(w, "Error: %s\n", r.Message)
 		fmt.Fprintln(w, "The trace is a behaviour of the spec, so the spec itself allows this state and model checking finds it too: fix the model (or the invariant) first.")
 		fmt.Fprintln(w)
 		fmt.Fprintln(w, "The behaviour up to this point is:")
 		r.writeBehavior(w)
 		return
-	case "limit":
+	case StatusLimit:
 		fmt.Fprintf(w, "Error: %s\n", r.Message)
 		r.lastMatched(w)
 		for _, h := range r.Hints {

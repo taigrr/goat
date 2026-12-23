@@ -56,6 +56,18 @@ func (o *Obs) compact() string {
 	return sb.String()
 }
 
+// DefaultLimit is the default candidate limit (-limit).
+const DefaultLimit = 100000
+
+// Report statuses.
+const (
+	StatusConforms   = "conforms"
+	StatusMismatch   = "mismatch"
+	StatusTraceError = "trace-error"
+	StatusLimit      = "limit"
+	StatusInvariant  = "invariant"
+)
+
 // Exit statuses.
 const (
 	ExitConforms  = 0
@@ -172,7 +184,7 @@ func Check(s *eval.Spec, text string, o Options) (r *Report) {
 	obs, ignored, terr := parseTrace(text, s)
 	r.Ignored = ignored
 	if terr != nil {
-		r.Status, r.Message, r.Line, r.Exit = "trace-error", terr.msg, terr.line, ExitTrace
+		r.Status, r.Message, r.Line, r.Exit = StatusTraceError, terr.msg, terr.line, ExitTrace
 		return r
 	}
 	r.Obs = len(obs)
@@ -229,7 +241,7 @@ func Check(s *eval.Spec, text string, o Options) (r *Report) {
 			}
 		}
 		if len(next) > limit {
-			r.Status, r.Exit = "limit", ExitLimit
+			r.Status, r.Exit = StatusLimit, ExitLimit
 			r.Message = fmt.Sprintf("More than %d spec states are consistent with the trace at line %d; the check was stopped without a verdict.", limit, ob.Line)
 			r.Matched, r.Failed, r.LastMatched, r.LastCands = k, ob, lastObs, lastCount
 			r.Hints = []string{"Narrow the candidates: log more variables, name the action in each observation, or use a smaller -hidden. Or raise the limit with -limit N."}
@@ -250,7 +262,7 @@ func Check(s *eval.Spec, text string, o Options) (r *Report) {
 				}
 			}
 			if bad == len(cands) {
-				r.Status, r.Name, r.Exit = "invariant", p.Name, ExitInvariant
+				r.Status, r.Name, r.Exit = StatusInvariant, p.Name, ExitInvariant
 				r.Message = fmt.Sprintf("Invariant %s is violated by the recorded behaviour at line %d.", p.Name, ob.Line)
 				r.Line, r.Matched, r.Candidates = ob.Line, k+1, len(cands)
 				r.LastMatched, r.LastCands = ob, len(cands)
@@ -262,7 +274,7 @@ func Check(s *eval.Spec, text string, o Options) (r *Report) {
 			}
 		}
 	}
-	r.Status, r.Exit = "conforms", ExitConforms
+	r.Status, r.Exit = StatusConforms, ExitConforms
 	r.Matched, r.Candidates = len(obs), len(cands)
 	if o.Behavior {
 		r.Behavior = chain(cands[0])
@@ -607,7 +619,7 @@ func (c *checker) project(ob *Obs, st []value.Value) []diff {
 }
 
 func (c *checker) mismatch(r *Report, ob *Obs, cands, inits []*cand, last *Obs, lastCount int, first bool) *Report {
-	r.Status, r.Exit, r.diag = "mismatch", ExitMismatch, true
+	r.Status, r.Exit, r.diag = StatusMismatch, ExitMismatch, true
 	r.Line, r.Failed, r.LastMatched, r.LastCands = ob.Line, ob, last, lastCount
 	r.Matched = ob.Index - 1
 	r.stateObs = ob.State != nil
