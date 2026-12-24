@@ -443,7 +443,6 @@ func Equal(a, b Value) bool {
 	return a == b
 }
 
-
 func isInfinite(v Value) bool {
 	switch x := v.(type) {
 	case *NamedSet, *SeqSet:

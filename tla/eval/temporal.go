@@ -179,34 +179,6 @@ func (b *ltlBuilder) conv(n Node, env *Env, neg bool) *LTL {
 	return nil
 }
 
-func spanText(sp ast.Span) string { return sp.Start.String() }
-
-// negate negates an NNF formula.
-func (b *ltlBuilder) negate(f *LTL) *LTL {
-	switch f.Op {
-	case "true":
-		return ltlFalse
-	case "false":
-		return ltlTrue
-	case "atom":
-		return b.mk(&LTL{Op: "atom", Atom: f.Atom, Env: f.Env, Neg: !f.Neg, Action: f.Action})
-	case "and", "or":
-		kids := make([]*LTL, len(f.Kids))
-		for i, k := range f.Kids {
-			kids[i] = b.negate(k)
-		}
-		op := "or"
-		if f.Op == "or" {
-			op = "and"
-		}
-		return b.mk(&LTL{Op: op, Kids: kids})
-	case "box":
-		return b.mk(&LTL{Op: "dia", Kids: []*LTL{b.negate(f.Kids[0])}})
-	case "dia":
-		return b.mk(&LTL{Op: "box", Kids: []*LTL{b.negate(f.Kids[0])}})
-	}
-	return f
-}
 
 // And builds a conjunction (for combining fairness with a negated property).
 func (s *Spec) LTLAnd(kids ...*LTL) *LTL {
