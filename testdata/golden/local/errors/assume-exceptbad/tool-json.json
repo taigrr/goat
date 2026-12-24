@@ -1,0 +1,4 @@
+{
+ "exit": 10,
+ "stdout": "{\"status\":\"assumption\",\"message\":\"Assumption line 4, col 8 to line 4, col 37 of module R is false.\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

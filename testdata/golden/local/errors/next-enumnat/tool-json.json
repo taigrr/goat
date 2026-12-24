@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Attempted to compute the cardinality of the infinite set Nat\",\"generated\":1,\"distinct\":1,\"queue\":0,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 76,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file R.tla\nSemantic processing of module R\nStarting... (T)\nComputing initial states...\nError: Evaluating invariant Inv failed.\nThe first argument of * should be an integer, but instead it is:\nTRUE\nError: The behavior up to this point is:\nState 1: \u003cInitial predicate\u003e\nx = 0\n\n1 states generated, 1 distinct states found, 1 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in D\n"
+}

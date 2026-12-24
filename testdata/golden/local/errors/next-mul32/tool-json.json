@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Overflow when computing 65536*65536\",\"generated\":1,\"distinct\":1,\"queue\":0,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

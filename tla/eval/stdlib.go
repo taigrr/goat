@@ -5,6 +5,7 @@ import (
 	"io"
 	"os"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -100,9 +101,9 @@ func floorDiv(a, b int64) int64 {
 func init() {
 	naturals := map[string]builtin{
 		"Nat": {arity: 0, fn: func(*Ctx, *Env, []Node) value.Value { return value.Nat }},
-		"+":   intOp2("+", func(a, b int64) int64 { return a + b }),
-		"-":   intOp2("-", func(a, b int64) int64 { return a - b }),
-		"*":   intOp2("*", func(a, b int64) int64 { return a * b }),
+		"+":   intOp2("+", func(a, b int64) int64 { return checked32(a+b, "%d+%d", a, b) }),
+		"-":   intOp2("-", func(a, b int64) int64 { return checked32(a-b, "%d-%d", a, b) }),
+		"*":   intOp2("*", func(a, b int64) int64 { return checked32(a*b, "%d*%d", a, b) }),
 		"^": {arity: 2, fn: func(c *Ctx, env *Env, args []Node) value.Value {
 			a := argInt(eval(args[0], env, c), 0, "^")
 			b := argInt(eval(args[1], env, c), 1, "^")
@@ -111,7 +112,7 @@ func init() {
 			}
 			r := int64(1)
 			for i := int64(0); i < b; i++ {
-				r *= a
+				r = checked32(r*a, "%d^%d", a, b)
 			}
 			return value.Int(r)
 		}},
@@ -149,7 +150,8 @@ func init() {
 	integers := map[string]builtin{
 		"Int": {arity: 0, fn: func(*Ctx, *Env, []Node) value.Value { return value.IntSet }},
 		"-.": {arity: 1, fn: func(c *Ctx, env *Env, args []Node) value.Value {
-			return value.Int(-argInt(eval(args[0], env, c), 0, "-"))
+			a := argInt(eval(args[0], env, c), 0, "-.")
+			return value.Int(checked32(-a, "-%d", a, 0))
 		}},
 	}
 	for k, v := range naturals {
@@ -241,7 +243,10 @@ func init() {
 				return &value.Tuple{}
 			}
 			if m < 1 || n > int64(len(s)) {
-				value.Fail("The second argument of SubSeq must be in the domain of its first argument:\n%s\n, but instead it is\n%d", value.String(v), m)
+				if m < 1 {
+					value.Fail("The second argument of SubSeq must be in the domain of its first argument:\n%s\n, but instead it is\n%d", value.String(v), m)
+				}
+				value.Fail("The third argument of SubSeq must be in the domain of its first argument:\n%s\n, but instead it is\n%d", value.String(v), n)
 			}
 			return &value.Tuple{Elems: append([]value.Value(nil), s[m-1:n]...)}
 		}},
@@ -380,7 +385,7 @@ func init() { coreOps = coreOpTable() }
 func coreOpTable() map[string]builtinFn {
 	return map[string]builtinFn{
 		`\cup`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a := argSet(eval(args[0], env, c), 0, `\cup`)
+			a := setAt(eval(args[0], env, c), args[0])
 			if sa, ok := a.(*value.Set); ok && homogeneous(sa) {
 				if se, ok := args[1].(*nSetEnum); ok && len(se.elems) == 1 {
 					// S \cup {e}: insert without building {e}
@@ -390,11 +395,11 @@ func coreOpTable() map[string]builtinFn {
 					}
 				}
 			}
-			b := argSet(eval(args[1], env, c), 1, `\cup`)
+			b := setAt(eval(args[1], env, c), args[1])
 			return union(a, b)
 		},
 		`\cap`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a, b := argSet(eval(args[0], env, c), 0, `\cap`), argSet(eval(args[1], env, c), 1, `\cap`)
+			a, b := setAt(eval(args[0], env, c), args[0]), setAt(eval(args[1], env, c), args[1])
 			var out []value.Value
 			if !isEnumerable(a) && isEnumerable(b) {
 				a, b = b, a
@@ -411,7 +416,7 @@ func coreOpTable() map[string]builtinFn {
 			return &value.Set{Elems: out}
 		},
 		`\`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a0 := argSet(eval(args[0], env, c), 0, `\`)
+			a0 := setAt(eval(args[0], env, c), args[0])
 			if sa, ok := a0.(*value.Set); ok && homogeneous(sa) {
 				if se, ok := args[1].(*nSetEnum); ok && len(se.elems) == 1 {
 					e := eval(se.elems[0], env, c)
@@ -420,7 +425,7 @@ func coreOpTable() map[string]builtinFn {
 					}
 				}
 			}
-			a, b := a0, argSet(eval(args[1], env, c), 1, `\`)
+			a, b := a0, setAt(eval(args[1], env, c), args[1])
 			if !isEnumerable(a) {
 				return &value.LazySet{Member: func(v value.Value) bool { return value.Member(v, a) && !value.Member(v, b) },
 					Print: func() string { return value.String(a) + " \\ " + value.String(b) }}
@@ -440,26 +445,26 @@ func coreOpTable() map[string]builtinFn {
 			return &value.Set{Elems: out}
 		},
 		`\subseteq`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a, b := argSet(eval(args[0], env, c), 0, `\subseteq`), argSet(eval(args[1], env, c), 1, `\subseteq`)
+			a, b := setAt(eval(args[0], env, c), args[0]), setAt(eval(args[1], env, c), args[1])
 			return value.Bool(subseteq(a, b))
 		},
 		`\supseteq`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a, b := argSet(eval(args[0], env, c), 0, `\supseteq`), argSet(eval(args[1], env, c), 1, `\supseteq`)
+			a, b := setAt(eval(args[0], env, c), args[0]), setAt(eval(args[1], env, c), args[1])
 			return value.Bool(subseteq(b, a))
 		},
 		`\subset`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a, b := argSet(eval(args[0], env, c), 0, `\subset`), argSet(eval(args[1], env, c), 1, `\subset`)
+			a, b := setAt(eval(args[0], env, c), args[0]), setAt(eval(args[1], env, c), args[1])
 			return value.Bool(subseteq(a, b) && !value.Equal(a, b))
 		},
 		`\supset`: func(c *Ctx, env *Env, args []Node) value.Value {
-			a, b := argSet(eval(args[0], env, c), 0, `\supset`), argSet(eval(args[1], env, c), 1, `\supset`)
+			a, b := setAt(eval(args[0], env, c), args[0]), setAt(eval(args[1], env, c), args[1])
 			return value.Bool(subseteq(b, a) && !value.Equal(a, b))
 		},
 		"SUBSET": func(c *Ctx, env *Env, args []Node) value.Value {
-			return &value.Subset{Base: argSet(eval(args[0], env, c), 0, "SUBSET")}
+			return &value.Subset{Base: setAt(eval(args[0], env, c), args[0])}
 		},
 		"UNION": func(c *Ctx, env *Env, args []Node) value.Value {
-			s := argSet(eval(args[0], env, c), 0, "UNION")
+			s := setAt(eval(args[0], env, c), args[0])
 			var all []value.Value
 			members := value.Enumerate(s).Elems
 			for _, e := range members {
@@ -489,7 +494,7 @@ func coreOpTable() map[string]builtinFn {
 		`\X`: func(c *Ctx, env *Env, args []Node) value.Value {
 			sets := make([]value.Value, len(args))
 			for i, a := range args {
-				sets[i] = argSet(eval(a, env, c), i, `\X`)
+				sets[i] = setAt(eval(a, env, c), a)
 			}
 			return &value.Product{Sets: sets}
 		},
@@ -505,7 +510,7 @@ func coreBinary(op string) builtinFn {
 		case "#":
 			return value.Bool(!value.Equal(a, b))
 		case `\in`:
-			return value.Bool(value.Member(a, b))
+			return value.Bool(value.Member(a, setAt(b, args[1])))
 		case `/\`:
 			return value.Bool(boolOf(a, "", nil) && boolOf(b, "", nil))
 		case `\/`:
@@ -771,4 +776,24 @@ func homogeneous(s *value.Set) bool {
 	}
 	k := value.KindClass(s.Elems[0])
 	return k != 0 && value.KindClass(s.Elems[len(s.Elems)-1]) == k
+}
+
+// setAt is v when it is a set; otherwise it fails at the expression n that produced it.
+func setAt(v value.Value, n Node) value.Value {
+	if !value.IsSet(v) {
+		failAt(n, "Attempted to use the non-set value:\n%s\nas a set.", value.String(v))
+	}
+	return v
+}
+
+// checked32 is r when it fits TLC's 32-bit integers; otherwise it fails with an overflow
+// message describing the computation (format has the operands).
+func checked32(r int64, format string, a, b int64) int64 {
+	if r < -1<<31 || r >= 1<<31 {
+		if strings.Count(format, "%d") == 1 {
+			value.Fail("Overflow when computing "+format, a)
+		}
+		value.Fail("Overflow when computing "+format, a, b)
+	}
+	return r
 }

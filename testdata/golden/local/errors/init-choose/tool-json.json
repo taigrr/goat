@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Attempted to compute the value of an expression of form\\nCHOOSE x \\\\in S: P, but no element of S satisfied P.\\n(evaluating the expression at line 4, col 19 to line 4, col 40 of module R)\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

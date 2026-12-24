@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"The third argument of SubSeq must be in the domain of its first argument:\\n\u003c\u003c1\u003e\u003e\\n, but instead it is\\n3\",\"generated\":1,\"distinct\":1,\"queue\":0,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

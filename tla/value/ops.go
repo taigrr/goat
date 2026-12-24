@@ -132,6 +132,24 @@ func FcnLen(v Value) int {
 }
 
 // Apply returns f[x], reporting ok=false if x is not in the domain.
+// LookupStrict finds x among a function's sorted keys as TLC does (binary search with an
+// inclusive upper bound), failing when x cannot be compared with a key.
+func LookupStrict(keys []Value, x Value) (int, bool) {
+	lo, hi := 0, len(keys)-1
+	for lo <= hi {
+		m := (lo + hi) / 2
+		switch c := Compare(keys[m], x); {
+		case c == 0:
+			return m, true
+		case c < 0:
+			lo = m + 1
+		default:
+			hi = m - 1
+		}
+	}
+	return -1, false
+}
+
 func Apply(f Value, x Value) (Value, bool) {
 	switch fv := f.(type) {
 	case *LazyFunc:
@@ -365,7 +383,7 @@ func Equal(a, b Value) bool {
 		return false
 	}
 	if ca != cb {
-		Fail("Attempted to check equality of %s with non-%s:\n%s", TypeName(a), kindWord(a), String(b))
+		Fail("Attempted to check equality of the %s with the %s", TypeName(a), TypeName(b))
 	}
 	switch ca {
 	case 1:
@@ -387,6 +405,9 @@ func Equal(a, b Value) bool {
 			if oka && okb {
 				return na.Name == nb.Name
 			}
+			if isInfinite(a) != isInfinite(b) {
+				return false
+			}
 		}
 		sa, sb := Enumerate(a), Enumerate(b)
 		if len(sa.Elems) != len(sb.Elems) {
@@ -399,25 +420,29 @@ func Equal(a, b Value) bool {
 		}
 		return true
 	case 5:
-		return Compare(a, b) == 0
+		if !explicitFcn(a) || !explicitFcn(b) {
+			return Compare(a, b) == 0
+		}
+		ka, va := FcnParts(a)
+		kb, vb := FcnParts(b)
+		if len(ka) != len(kb) {
+			return false
+		}
+		for i := range ka {
+			if c, ok := tryCompare(ka[i], kb[i]); !ok || c != 0 {
+				return false
+			}
+		}
+		for i := range va {
+			if !Equal(va[i], vb[i]) {
+				return false
+			}
+		}
+		return true
 	}
 	return a == b
 }
 
-func kindWord(v Value) string {
-	switch v.Kind() {
-	case KBool:
-		return "boolean"
-	case KInt:
-		return "integer"
-	case KStr:
-		return "string"
-	}
-	if IsSet(v) {
-		return "set"
-	}
-	return "function"
-}
 
 func isInfinite(v Value) bool {
 	switch x := v.(type) {
@@ -433,6 +458,16 @@ func isInfinite(v Value) bool {
 
 // Enumerate returns v as an explicit set.
 func Enumerate(v Value) *Set {
+	switch s := v.(type) {
+	case *FuncSet:
+		if s.Bad != nil {
+			panic(s.Bad)
+		}
+	case *RecordSet:
+		if s.Bad != nil {
+			panic(s.Bad)
+		}
+	}
 	switch s := v.(type) {
 	case *Set:
 		return s
@@ -577,6 +612,9 @@ func Enumerate(v Value) *Set {
 
 // Cardinality returns the number of elements of a finite set.
 func Cardinality(v Value) int64 {
+	if isInfinite(v) {
+		Fail("Attempted to compute the cardinality of the infinite set %s", String(v))
+	}
 	switch s := v.(type) {
 	case *Interval:
 		return intervalSize(s)
@@ -603,34 +641,35 @@ func Member(x, s Value) bool {
 		if len(es) == 0 {
 			return false
 		}
-		if kindClass(x) == kindClass(es[0]) && kindClass(x) == kindClass(es[len(es)-1]) {
-			i := sort.Search(len(es), func(i int) bool { return Compare(es[i], x) >= 0 })
-			return i < len(es) && Equal(es[i], x)
-		}
-		for _, e := range es {
-			if Equal(e, x) {
-				return true
-			}
-		}
-		return false
+		_, found := LookupStrict(es, x)
+		return found
 	case *Interval:
 		n, ok := x.(Int)
 		if !ok {
-			return false
+			if x.Kind() == KModel || set.Lo > set.Hi {
+				return false
+			}
+			Fail("Attempted to check if the value:\n%s\nis in the integer interval %s", String(x), String(set))
 		}
 		return int64(n) >= set.Lo && int64(n) <= set.Hi
 	case *NamedSet:
+		var ok bool
 		switch set.Name {
 		case "Nat":
-			n, ok := x.(Int)
-			return ok && n >= 0
+			var n Int
+			n, ok = x.(Int)
+			if ok {
+				return n >= 0
+			}
 		case "Int", "Real":
-			_, ok := x.(Int)
-			return ok
+			_, ok = x.(Int)
 		case "STRING":
-			_, ok := x.(Str)
-			return ok
+			_, ok = x.(Str)
 		}
+		if !ok && x.Kind() != KModel {
+			Fail("Attempted to check if the value:\n%s\nis in %s.", String(x), set.Name)
+		}
+		return ok
 	case *Subset:
 		if !IsSet(x) {
 			return false
@@ -880,4 +919,12 @@ func Remove(s *Set, e Value) *Set {
 	copy(out, s.Elems[:i])
 	copy(out[i:], s.Elems[i+1:])
 	return &Set{Elems: out}
+}
+
+func explicitFcn(v Value) bool {
+	switch v.(type) {
+	case *Tuple, *Record, *Func:
+		return true
+	}
+	return false
 }

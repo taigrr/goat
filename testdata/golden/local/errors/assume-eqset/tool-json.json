@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Evaluating assumption line 4, col 8 to line 4, col 14 of module R failed.\\nAttempted to check equality of the set {1} with the integer 1\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

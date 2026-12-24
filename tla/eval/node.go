@@ -3,6 +3,7 @@
 package eval
 
 import (
+	"fmt"
 	"sync/atomic"
 
 	"github.com/taigrr/goat/tla/ast"
@@ -27,10 +28,33 @@ type Node interface {
 type base struct {
 	sp  ast.Span
 	lvl int
+	// mod is the module the expression is written in ("" when unknown).
+	mod string
 }
 
-func (b *base) span() ast.Span { return b.sp }
-func (b *base) level() int     { return b.lvl }
+func (b *base) span() ast.Span     { return b.sp }
+func (b *base) level() int         { return b.lvl }
+func (b *base) module() string     { return b.mod }
+func (b *base) setModule(m string) { b.mod = m }
+
+type moduled interface {
+	module() string
+	setModule(string)
+}
+
+// nodeLoc is where TLC says an expression is: its span and module.
+func nodeLoc(n Node) string {
+	mod := "?"
+	if m, ok := n.(moduled); ok && m.module() != "" {
+		mod = m.module()
+	}
+	return SpanString(n.span(), mod)
+}
+
+// failAt raises an evaluation error located at n.
+func failAt(n Node, format string, a ...any) {
+	panic(&value.Error{Msg: fmt.Sprintf(format, a...), Loc: nodeLoc(n)})
+}
 
 // Env is a chain of binding frames.
 type Env struct {
@@ -193,6 +217,11 @@ type nSetMap struct {
 	base
 	elem   Node
 	bounds []cBound
+}
+
+type nDomain struct {
+	base
+	arg Node
 }
 
 type nFuncCons struct {

@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Attempted to enumerate the non-enumerable set Nat.\\n(evaluating the expression at line 4, col 32 to line 4, col 34 of module R)\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

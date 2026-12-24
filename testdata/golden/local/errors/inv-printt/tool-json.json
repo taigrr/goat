@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "1\n{\"status\":\"error\",\"message\":\"Evaluating invariant Inv failed.\\nAttempted to check equality of the boolean TRUE with the integer 1\",\"generated\":1,\"distinct\":1,\"queue\":1,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

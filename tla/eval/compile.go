@@ -233,14 +233,30 @@ func strip(e ast.Expr) ast.Expr {
 func (cs *compScope) expr(e ast.Expr) Node {
 	locals, impure := cs.locals, cs.impure
 	n := cs.exprInner(e)
+	cs.setModule(n)
 	if cs.locals == locals && cs.impure == impure && n.level() == LConst {
 		switch n.(type) {
 		case *nBuiltin, *nSetEnum, *nTuple, *nRecord, *nRecordSet, *nFuncCons, *nSetFilter, *nSetMap,
 			*nIf, *nCase, *nQuant, *nChoose, *nFuncApp, *nDot, *nCall, *nFuncSet, *nEq, *nIn, *nAnd, *nOr, *nNot:
-			return &nConst{base: base{n.span(), LConst}, x: n}
+			c := &nConst{base: base{n.span(), LConst, ""}, x: n}
+			cs.setModule(c)
+			return c
 		}
 	}
 	return n
+}
+
+func (cs *compScope) setModule(n Node) {
+	m, ok := n.(moduled)
+	if !ok || m.module() != "" {
+		return
+	}
+	switch {
+	case cs.def != nil && cs.def.Module != "":
+		m.setModule(cs.def.Module)
+	case cs.mod != nil:
+		m.setModule(cs.mod.name)
+	}
 }
 
 func (cs *compScope) exprInner(e ast.Expr) Node {
@@ -249,16 +265,16 @@ func (cs *compScope) exprInner(e ast.Expr) Node {
 	case *ast.Paren:
 		return cs.expr(x.X)
 	case *ast.Num:
-		return &nLit{base{sp, LConst}, parseNum(x)}
+		return &nLit{base{sp, LConst, ""}, parseNum(x)}
 	case *ast.Str:
-		return &nLit{base{sp, LConst}, value.Intern(x.Value)}
+		return &nLit{base{sp, LConst, ""}, value.Intern(x.Value)}
 	case *ast.Bool:
-		return &nLit{base{sp, LConst}, value.Bool(x.Value)}
+		return &nLit{base{sp, LConst, ""}, value.Bool(x.Value)}
 	case *ast.Builtin:
 		if x.Name == "BOOLEAN" {
-			return &nLit{base{sp, LConst}, value.NewSet([]value.Value{value.Bool(false), value.Bool(true)})}
+			return &nLit{base{sp, LConst, ""}, value.NewSet([]value.Value{value.Bool(false), value.Bool(true)})}
 		}
-		return &nLit{base{sp, LConst}, value.StringSet}
+		return &nLit{base{sp, LConst, ""}, value.StringSet}
 	case *ast.Name:
 		return cs.name(x.Name, sp)
 	case *ast.At:
@@ -266,7 +282,7 @@ func (cs *compScope) exprInner(e ast.Expr) Node {
 		if !ok {
 			cfail(sp, "@ used outside EXCEPT")
 		}
-		return &nLocal{base{sp, LConst}, up, idx, "@"}
+		return &nLocal{base{sp, LConst, ""}, up, idx, "@"}
 	case *ast.Apply:
 		return cs.apply(x)
 	case *ast.Qualified:
@@ -480,12 +496,12 @@ func (cs *compScope) name(name string, sp ast.Span) Node {
 	if up, idx, kind, ld, ok := cs.lookupLocal(name); ok {
 		switch kind {
 		case slotLet:
-			return &nLetRef{base{sp, ld.body.level()}, up, idx, ld}
+			return &nLetRef{base{sp, ld.body.level(), ""}, up, idx, ld}
 		case slotOp, slotLetOp:
-			return &nLocal{base{sp, LConst}, up, idx, name}
+			return &nLocal{base{sp, LConst, ""}, up, idx, name}
 		}
 		lvl := LConst
-		return &nLocal{base{sp, lvl}, up, idx, name}
+		return &nLocal{base{sp, lvl, ""}, up, idx, name}
 	}
 	s := cs.mod.lookup(name)
 	if s == nil {
@@ -500,12 +516,12 @@ func (cs *compScope) symRef(s *sym, name string, sp ast.Span, args []Node) Node 
 		if args != nil {
 			cfail(sp, "variable %s applied to arguments", name)
 		}
-		return &nVar{base{sp, LState}, s.vidx, name}
+		return &nVar{base{sp, LState, ""}, s.vidx, name}
 	case symConst:
 		if args != nil {
 			cfail(sp, "constant %s applied to arguments", name)
 		}
-		return &nLit{base{sp, LConst}, s.val}
+		return &nLit{base{sp, LConst, ""}, s.val}
 	case symSubst:
 		return s.node
 	case symDef:
@@ -581,31 +597,31 @@ func (cs *compScope) apply(x *ast.Apply) Node {
 		return n
 	case "~":
 		a := cs.expr(x.Args[0])
-		return &nNot{base{sp, a.level()}, a}
+		return &nNot{base{sp, a.level(), ""}, a}
 	case "=>":
 		a, b := cs.expr(x.Args[0]), cs.expr(x.Args[1])
-		return &nImplies{base{sp, maxLevel(a, b)}, a, b}
+		return &nImplies{base{sp, maxLevel(a, b), ""}, a, b}
 	case "<=>":
 		a, b := cs.expr(x.Args[0]), cs.expr(x.Args[1])
-		return &nEquiv{base{sp, maxLevel(a, b)}, a, b}
+		return &nEquiv{base{sp, maxLevel(a, b), ""}, a, b}
 	case "=", "#":
 		a, b := cs.expr(x.Args[0]), cs.expr(x.Args[1])
-		return &nEq{base{sp, maxLevel(a, b)}, a, b, x.Op == "#"}
+		return &nEq{base{sp, maxLevel(a, b), ""}, a, b, x.Op == "#"}
 	case `\in`, `\notin`:
 		a, b := cs.expr(x.Args[0]), cs.expr(x.Args[1])
-		return &nIn{base{sp, maxLevel(a, b)}, a, b, x.Op == `\notin`}
+		return &nIn{base{sp, maxLevel(a, b), ""}, a, b, x.Op == `\notin`}
 	case "'":
 		a := cs.expr(x.Args[0])
-		return &nPrime{base{sp, max(LAction, a.level())}, a}
+		return &nPrime{base{sp, max(LAction, a.level()), ""}, a}
 	case "UNCHANGED":
 		a := cs.expr(x.Args[0])
-		return &nUnchanged{base: base{sp, LAction}, x: a}
+		return &nUnchanged{base: base{sp, LAction, ""}, x: a}
 	case "ENABLED":
 		a := cs.expr(x.Args[0])
-		return &nEnabled{base{sp, LState}, a}
+		return &nEnabled{base{sp, LState, ""}, a}
 	case "[]", "<>", "~>", "-+->":
 		args := cs.list(x.Args)
-		return &nTemporal{base{sp, LTemporal}, x.Op, args}
+		return &nTemporal{base{sp, LTemporal, ""}, x.Op, args}
 	}
 	// user-defined or library operator
 	if up, idx, kind, _, ok := cs.lookupLocal(x.Op); ok {
@@ -621,6 +637,11 @@ func (cs *compScope) apply(x *ast.Apply) Node {
 	if s == nil {
 		if fn, ok := coreOps[x.Op]; ok {
 			args := cs.list(x.Args)
+			if x.Op == "DOMAIN" && len(args) == 1 {
+				d := &nDomain{arg: args[0]}
+				d.sp, d.lvl = sp, maxLevel(args...)
+				return d
+			}
 			n := &nBuiltin{name: x.Op, fn: fn, args: args}
 			n.sp, n.lvl = sp, maxLevel(args...)
 			return n
@@ -685,7 +706,7 @@ func (cs *compScope) opRef(op string, sp ast.Span) Node {
 		return &value.OpVal{Name: op, Arity: 2, Call: func(c any, args []value.Value) value.Value {
 			nodes := make([]Node, len(args))
 			for i, a := range args {
-				nodes[i] = &nLit{base{sp, LConst}, a}
+				nodes[i] = &nLit{base{sp, LConst, ""}, a}
 			}
 			return fn(c.(*Ctx), nil, nodes)
 		}}
@@ -726,7 +747,7 @@ func (cs *compScope) let(x *ast.Let) Node {
 		}
 	}
 	for _, ld := range lets {
-		ld.body = &nLit{base{x.Span, LState}, nil} // placeholder until compiled (recursion)
+		ld.body = &nLit{base{x.Span, LState, ""}, nil} // placeholder until compiled (recursion)
 	}
 	cs.frames = append(cs.frames, frame{names: names, kinds: kinds, lets: lets})
 	// compile in order; a definition sees all names of the LET (later ones only matter for RECURSIVE)
@@ -744,7 +765,7 @@ func (cs *compScope) let(x *ast.Let) Node {
 					pk[j] = slotOp
 				}
 			}
-			ld.body = &nLit{base{d.Span, LState}, nil} // placeholder level for recursion
+			ld.body = &nLit{base{d.Span, LState, ""}, nil} // placeholder level for recursion
 			if len(pn) > 0 {
 				cs.frames = append(cs.frames, frame{names: pn, kinds: pk})
 			}

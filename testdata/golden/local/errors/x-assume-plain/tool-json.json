@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"The assumption line 2, col 8 to line 2, col 8 of module R was not a boolean.\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

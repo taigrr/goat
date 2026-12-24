@@ -672,14 +672,14 @@ func (p *parser) binaryRest(left ast.Expr, min int) (ast.Expr, error) {
 					break
 				}
 			}
-			left = &ast.Apply{Span: span(left.GetSpan().Start, p.prevEnd()), Op: `\X`, Args: args, OpSpan: span(t.Pos, t.End)}
+			left = &ast.Apply{Span: span(startOf(left), p.prevEnd()), Op: `\X`, Args: args, OpSpan: span(t.Pos, t.End)}
 			continue
 		}
 		right, err := p.binaryRight(info, t)
 		if err != nil {
 			return nil, err
 		}
-		left = &ast.Apply{Span: span(left.GetSpan().Start, right.GetSpan().End), Op: t.Text, Args: []ast.Expr{left, right}, OpSpan: span(t.Pos, t.End)}
+		left = &ast.Apply{Span: span(startOf(left), right.GetSpan().End), Op: t.Text, Args: []ast.Expr{left, right}, OpSpan: span(t.Pos, t.End)}
 	}
 }
 
@@ -731,18 +731,18 @@ func (p *parser) postfix() (ast.Expr, error) {
 		switch {
 		case postfixOps[t.Text]:
 			p.i++
-			e = &ast.Apply{Span: span(e.GetSpan().Start, t.End), Op: t.Text, Args: []ast.Expr{e}, OpSpan: span(t.Pos, t.End)}
+			e = &ast.Apply{Span: span(startOf(e), t.End), Op: t.Text, Args: []ast.Expr{e}, OpSpan: span(t.Pos, t.End)}
 		case t.Text == "[":
 			p.i++
 			args, err := p.exprList("]")
 			if err != nil {
 				return nil, err
 			}
-			e = &ast.FuncApp{Span: span(e.GetSpan().Start, p.prevEnd()), Fn: e, Args: args}
+			e = &ast.FuncApp{Span: span(startOf(e), p.prevEnd()), Fn: e, Args: args}
 		case t.Text == "." && p.peekAt(1).Kind == lexer.Ident:
 			p.i++
 			f := p.next()
-			e = &ast.Dot{Span: span(e.GetSpan().Start, f.End), Rec: e, Field: f.Text}
+			e = &ast.Dot{Span: span(startOf(e), f.End), Rec: e, Field: f.Text}
 		default:
 			return e, nil
 		}
@@ -1464,4 +1464,16 @@ func (p *parser) bracketExpr() (ast.Expr, error) {
 		return nil, err
 	}
 	return &ast.ActionSub{Span: span(t.Pos, p.prevEnd()), Box: true, Action: e, Sub: sub}, nil
+}
+
+// startOf is where an operator application whose first operand is e starts: TLC locates it
+// at the operand itself, inside any parentheses.
+func startOf(e ast.Expr) lexer.Pos {
+	for {
+		p, ok := e.(*ast.Paren)
+		if !ok {
+			return e.GetSpan().Start
+		}
+		e = p.X
+	}
 }

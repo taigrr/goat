@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Evaluating invariant Inv failed.\\nThe second argument of % should be a positive number, but instead it is:\\n0\",\"generated\":1,\"distinct\":1,\"queue\":1,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

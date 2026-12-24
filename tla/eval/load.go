@@ -23,6 +23,16 @@ type Pred struct {
 	Def  *Def
 }
 
+// NotBoolean raises the error for a predicate whose value v is not a boolean; TLC locates
+// it at the whole definition, in an unnamed module.
+func (p Pred) NotBoolean(v value.Value) {
+	loc := nodeLoc(p.Node)
+	if p.Def != nil && p.Def.opDef != nil {
+		loc = SpanString(p.Def.opDef.Span, "?")
+	}
+	panic(&value.Error{Msg: "Attempted to evaluate an expression as a boolean, but it was the non-boolean value:\n" + value.String(v), Loc: loc})
+}
+
 // Spec is a loaded specification with its model configuration.
 type Spec struct {
 	Name     string
@@ -719,7 +729,7 @@ func (s *Spec) bindConfig() {
 	}
 	ref := func(d *Def) Node {
 		n := &nDef{d: d}
-		n.sp, n.lvl = d.BodySpan, d.Level()
+		n.sp, n.lvl, n.mod = d.BodySpan, d.Level(), d.Module
 		return n
 	}
 	switch {

@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"In applying the function\\n\u003c\u003c1\u003e\u003e,\\nthe first argument is:\\n2\\nwhich is not in its domain.\\n\",\"generated\":1,\"distinct\":1,\"queue\":0,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

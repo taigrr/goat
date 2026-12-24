@@ -1,0 +1,4 @@
+{
+ "exit": 11,
+ "stdout": "{\"status\":\"deadlock\",\"generated\":1,\"distinct\":1,\"queue\":0,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

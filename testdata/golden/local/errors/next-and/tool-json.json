@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Attempted to evaluate an expression as a boolean, but it was the non-boolean value:\\n4\\n(evaluating the expression at line 5, col 27 to line 5, col 27 of module R)\",\"generated\":1,\"distinct\":1,\"queue\":0,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

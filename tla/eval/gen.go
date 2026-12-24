@@ -200,7 +200,7 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 			g.run(x.other, env, k)
 			return
 		}
-		value.Fail("Attempted to evaluate a CASE with no conditions true.")
+		failAt(x, "Attempted to evaluate a CASE expression in which none of the conditions were true.")
 	case *nLet:
 		g.run(x.body, letFrame(x, env), k)
 		return
@@ -310,7 +310,7 @@ func (g *gen) unchangedC(u *uc, n Node, env *Env, k *cont) {
 			u.state.Store(2)
 		}
 	}
-	if evalBool(&nUnchanged{base: base{n.span(), LAction}, x: n}, env, g.c) {
+	if evalBool(&nUnchanged{base: base{n.span(), LAction, ""}, x: n}, env, g.c) {
 		g.k(k)
 	}
 }

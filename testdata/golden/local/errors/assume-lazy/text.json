@@ -1,0 +1,4 @@
+{
+ "exit": 10,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file R.tla\nSemantic processing of module R\nStarting... (T)\nComputing initial states...\nError: Assumption line 4, col 9 to line 4, col 24 of module R is false.\nFinished in D\n"
+}

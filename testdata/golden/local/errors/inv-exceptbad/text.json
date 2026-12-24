@@ -1,0 +1,4 @@
+{
+ "exit": 12,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file R.tla\nSemantic processing of module R\nStarting... (T)\nComputing initial states...\nError: Invariant Inv is violated by the initial state:\nx = 0\n\nFinished in D\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Attempted to apply tuple\\n\u003c\u003c1\u003e\u003e\\nto integer 3 which is out of domain.\\n(evaluating the expression at line 4, col 18 to line 4, col 25 of module R)\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

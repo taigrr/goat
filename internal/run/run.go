@@ -38,6 +38,9 @@ const (
 	exitParse      = 150
 	exitConfig     = 151
 	exitError      = 255
+	// exitPredEval is the text output's status for an error evaluating an invariant or
+	// another predicate checked on states (the -json output reports exitError).
+	exitPredEval = 76
 )
 
 // Options are the options of one check.
@@ -195,25 +198,29 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		if os.Getenv("EVERYSTATE_GO_ASSUMETIME") != "" {
 			fmt.Fprintf(os.Stderr, "%v %s\n", time.Since(t0), eval.SpanString(a.Span, a.Mod))
 		}
-		if res == "" {
+		if res == nil {
 			continue
 		}
 		if os.Getenv("EVERYSTATE_GO_ALLASSUME") != "" {
-			fmt.Fprintln(out, "ASSUME FAILED: "+res)
+			fmt.Fprintln(out, "ASSUME FAILED: "+res.Message)
 			continue
 		}
 		if o.JSON {
-			out.Write(trace.JSON(s, &check.Result{Status: check.StatusAssumption, Message: res}))
+			out.Write(trace.JSON(s, res))
 			out.WriteByte('\n')
 		} else {
 			fmt.Fprintln(out, "Computing initial states...")
-			fmt.Fprintln(out, "Error: "+res)
+			if res.ErrorKind == "assert" {
+				trace.Banner(out, res.Message)
+			} else {
+				fmt.Fprintln(out, "Error: "+res.Message)
+			}
 			finish()
 		}
 		if dump != nil && dump.Dot {
 			io.WriteString(dump.W, "strict digraph DiskGraph {\nnodesep=0.35;\nsubgraph cluster_graph {\ncolor=\"white\";\n}\n}\n")
 		}
-		return Outcome{Exit: exitAssumption, Spec: s, AssumeMessage: res, Result: &check.Result{Status: check.StatusAssumption, Message: res}}
+		return Outcome{Exit: ExitCode(res), Spec: s, AssumeMessage: res.Message, Result: res}
 	}
 	if text {
 		for range s.Temporal {
@@ -268,29 +275,38 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		trace.Text(out, s, res)
 		finish()
 	}
-	return Outcome{Exit: ExitCode(res), Result: res, Spec: s}
+	exit := ExitCode(res)
+	if !o.JSON && res.Status == check.StatusError && res.ErrorKind == "pred-eval" {
+		exit = exitPredEval
+	}
+	return Outcome{Exit: exit, Result: res, Spec: s}
 }
 
-func checkAssume(s *eval.Spec, a eval.AssumeInfo) (msg string) {
+// checkAssume evaluates an assumption: nil when it holds, a StatusAssumption result when it
+// is false, a StatusError result when it cannot be evaluated or is not a boolean.
+func checkAssume(s *eval.Spec, a eval.AssumeInfo) (res *check.Result) {
 	loc := eval.SpanString(a.Span, a.Mod)
 	defer func() {
 		if r := recover(); r != nil {
-			if ve, ok := r.(*value.Error); ok {
-				msg = "Evaluating assumption " + loc + " failed.\n" + ve.Msg
-				return
+			switch e := r.(type) {
+			case *value.Error:
+				res = &check.Result{Status: check.StatusError, Message: "Evaluating assumption " + loc + " failed.\n" + e.Msg}
+			case *eval.AssertError:
+				res = &check.Result{Status: check.StatusError, Message: "Evaluating assumption " + loc + " failed.\n" + e.Msg}
+			default:
+				panic(r)
 			}
-			if ae, ok := r.(*eval.AssertError); ok {
-				msg = "Evaluating assumption " + loc + " failed.\n" + ae.Msg
-				return
-			}
-			panic(r)
 		}
 	}()
 	v := s.EvalConst(a.Node)
-	if b, ok := v.(value.Bool); ok && bool(b) {
-		return ""
+	b, ok := v.(value.Bool)
+	switch {
+	case !ok:
+		return &check.Result{Status: check.StatusError, ErrorKind: "assert", Message: "The assumption " + loc + " was not a boolean."}
+	case !bool(b):
+		return &check.Result{Status: check.StatusAssumption, Message: "Assumption " + loc + " is false."}
 	}
-	return "Assumption " + loc + " is false."
+	return nil
 }
 
 // ExitCode is the exit status of a result.

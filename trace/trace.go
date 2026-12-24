@@ -219,14 +219,10 @@ func Text(w io.Writer, s *eval.Spec, r *check.Result) {
 	case check.StatusError:
 		initLine()
 		switch r.ErrorKind {
-		case "assert":
-			fmt.Fprintln(w, "Error: TLC threw an unexpected exception.")
-			fmt.Fprintln(w, "This was probably caused by an error in the spec or model.")
-			fmt.Fprintln(w, "See the User Output or TLC Console for clues to what happened.")
-			fmt.Fprintln(w, "The exception was a java.lang.RuntimeException")
-			fmt.Fprintf(w, ": %s\n", r.Message)
+		case "assert", "eval", "init-eval":
+			Banner(w, r.Message)
 		case "pred-eval":
-			fmt.Fprintf(w, "Error: Evaluating %s failed.\n%s\n", r.Where, r.Message)
+			fmt.Fprintf(w, "Error: %s\n", r.Message)
 		default:
 			fmt.Fprintf(w, "Error: %s\n", r.Message)
 		}
@@ -238,6 +234,15 @@ func Text(w io.Writer, s *eval.Spec, r *check.Result) {
 	default:
 		fmt.Fprintf(w, "Error: %s\n", r.Message)
 	}
+}
+
+// Banner prints an error the way TLC reports an unexpected exception.
+func Banner(w io.Writer, msg string) {
+	fmt.Fprintln(w, "Error: TLC threw an unexpected exception.")
+	fmt.Fprintln(w, "This was probably caused by an error in the spec or model.")
+	fmt.Fprintln(w, "See the User Output or TLC Console for clues to what happened.")
+	fmt.Fprintln(w, "The exception was a java.lang.RuntimeException")
+	fmt.Fprintf(w, ": %s\n", msg)
 }
 
 // InitLine is the line printed when the initial states have been computed.

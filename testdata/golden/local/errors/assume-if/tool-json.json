@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Evaluating assumption line 4, col 8 to line 4, col 32 of module R failed.\\nAttempted to evaluate an expression as a boolean, but it was the non-boolean value:\\n4\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

@@ -147,7 +147,7 @@ func (c *checker) checkActions(cur, next []value.Value, from int32, action int) 
 					if !isVE {
 						panic(r)
 					}
-					c.stop(&Result{Status: StatusError, Message: ve.Msg, ErrorKind: "pred-eval", Where: "property " + p.Name, Trace: c.trace(from)})
+					c.stop(evalError(ve, "pred-eval", "property "+p.Name, c.trace(from)))
 				}
 			}()
 			return boolVal(c.s.EvalAction(p.Node, c.w, cur, next))
@@ -230,23 +230,43 @@ func (c *checker) stop(r *Result) {
 	panic(&errStop{r})
 }
 
+// evalError is the result of an evaluation error: in a predicate checked on states
+// (kind "pred-eval"), in computing states ("init-eval", "eval"), or in simulation.
+func evalError(e *value.Error, kind, where string, tr []Step) *Result {
+	msg := e.Located()
+	if kind == "pred-eval" {
+		msg = "Evaluating " + where + " failed.\n" + msg
+	}
+	return &Result{Status: StatusError, Message: msg, ErrorKind: kind, Where: where, Trace: tr}
+}
+
+// assertError is the result of a failed Assert.
+func assertError(e *eval.AssertError, kind, where string, tr []Step) *Result {
+	if kind == "pred-eval" {
+		return &Result{Status: StatusError, Message: "Evaluating " + where + " failed.\n" + e.Msg, ErrorKind: kind, Where: where, Trace: tr}
+	}
+	return &Result{Status: StatusError, Message: e.Msg, ErrorKind: "assert", Trace: tr}
+}
+
 // evalPred evaluates a predicate, turning evaluation errors into results.
 func (c *checker) holds(p eval.Pred, st []value.Value, trace func() []Step, what string) bool {
 	var ok bool
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
-				ve, isVE := r.(*value.Error)
-				if !isVE {
-					panic(r)
+				switch e := r.(type) {
+				case *value.Error:
+					c.stop(evalError(e, "pred-eval", what+" "+p.Name, trace()))
+				case *eval.AssertError:
+					c.stop(assertError(e, "pred-eval", what+" "+p.Name, trace()))
 				}
-				c.stop(&Result{Status: StatusError, Message: ve.Msg, ErrorKind: "pred-eval", Where: what + " " + p.Name, Trace: trace()})
+				panic(r)
 			}
 		}()
 		v := c.s.Eval(p.Node, c.w, st)
 		b, isB := v.(value.Bool)
 		if !isB {
-			c.stop(&Result{Status: StatusError, Message: "The " + what + " " + p.Name + " is not a boolean.", ErrorKind: "pred-eval", Where: what + " " + p.Name, Trace: trace()})
+			p.NotBoolean(v)
 		}
 		ok = bool(b)
 	}()
@@ -292,10 +312,10 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		defer func() {
 			if r := recover(); r != nil {
 				if ve, ok := r.(*value.Error); ok {
-					c.stop(&Result{Status: StatusError, Message: ve.Msg, ErrorKind: "init-eval"})
+					c.stop(evalError(ve, "init-eval", "", nil))
 				}
 				if ae, ok := r.(*eval.AssertError); ok {
-					c.stop(&Result{Status: StatusError, Message: ae.Msg, ErrorKind: "assert"})
+					c.stop(assertError(ae, "init-eval", "", nil))
 				}
 				panic(r)
 			}
@@ -403,9 +423,9 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 			if r := recover(); r != nil {
 				switch e := r.(type) {
 				case *value.Error:
-					c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "eval", Where: a.Name, Trace: c.trace(i)})
+					c.stop(evalError(e, "eval", a.Name, c.trace(i)))
 				case *eval.AssertError:
-					c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "assert", Trace: c.trace(i)})
+					c.stop(assertError(e, "eval", "", c.trace(i)))
 				case *eval.Incomplete:
 					c.stop(&Result{Status: StatusIncomplete, Message: e.Error(), Trace: c.trace(i)})
 				}

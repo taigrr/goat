@@ -35,7 +35,7 @@ func evalBool(n Node, env *Env, c *Ctx) bool {
 	v := eval(n, env, c)
 	b, ok := v.(value.Bool)
 	if !ok {
-		value.Fail("A non-boolean expression (%s) was used as a formula.", value.String(v))
+		failAt(n, "Attempted to evaluate an expression as a boolean, but it was the non-boolean value:\n%s", value.String(v))
 	}
 	return bool(b)
 }
@@ -70,7 +70,7 @@ func letFrame(x *nLet, env *Env) *Env {
 	for i, d := range x.defs {
 		switch {
 		case d.isFunc:
-			fr.vals[i] = &thunk{n: &nLetFunc{base{d.body.span(), d.body.level()}, d}, env: fr}
+			fr.vals[i] = &thunk{n: &nLetFunc{base{d.body.span(), d.body.level(), ""}, d}, env: fr}
 		case len(d.params) > 0:
 			ld := d
 			fr.vals[i] = &value.OpVal{Name: d.name, Arity: len(d.params), Call: func(cc any, args []value.Value) value.Value {
@@ -187,7 +187,7 @@ func forBindings(bs []cBound, env *Env, c *Ctx, fn func(*Env) bool) {
 		if b.set == nil {
 			value.Fail("TLC cannot handle an unbounded quantifier.")
 		}
-		sets[i] = value.Enumerate(eval(b.set, env, c)).Elems
+		sets[i] = enumAt(eval(b.set, env, c), b.set).Elems
 		if len(sets[i]) == 0 {
 			return
 		}
@@ -349,7 +349,7 @@ func (x *nLit) eval(env *Env, c *Ctx) value.Value {
 func (x *nVar) eval(env *Env, c *Ctx) value.Value {
 	v := c.Cur[x.idx]
 	if v == nil {
-		value.Fail("In evaluation, the identifier %s is either undefined or not an operator.", x.name)
+		failAt(x, "In evaluation, the identifier %s is either undefined or not an operator.", x.name)
 	}
 	return v
 }
@@ -361,7 +361,7 @@ func (x *nPrime) eval(env *Env, c *Ctx) value.Value {
 		}
 		r := c.Next[v.idx]
 		if r == nil {
-			value.Fail("In evaluation, the identifier %s' is either undefined or not an operator.", v.name)
+			failAt(v, "In evaluation, the identifier %s is either undefined or not an operator.", v.name)
 		}
 		return r
 	}
@@ -431,7 +431,7 @@ func (x *nCase) eval(env *Env, c *Ctx) value.Value {
 	if x.other != nil {
 		return eval(x.other, env, c)
 	}
-	value.Fail("Attempted to evaluate a CASE with no conditions true.")
+	failAt(x, "Attempted to evaluate a CASE expression in which none of the conditions were true.")
 	return nil
 }
 
@@ -465,7 +465,7 @@ func (x *nChoose) eval(env *Env, c *Ctx) value.Value {
 		return true
 	})
 	if found == nil {
-		value.Fail("Attempted to compute the value of an expression of form\nCHOOSE x \\in S: P, but no element of S satisfied P.")
+		failAt(x, "Attempted to compute the value of an expression of form\nCHOOSE x \\in S: P, but no element of S satisfied P.")
 	}
 	return found
 }
@@ -528,7 +528,12 @@ func (x *nFuncCons) eval(env *Env, c *Ctx) value.Value {
 }
 
 func (x *nFuncSet) eval(env *Env, c *Ctx) value.Value {
-	return &value.FuncSet{Dom: eval(x.dom, env, c), Rng: eval(x.rng, env, c)}
+	fs := &value.FuncSet{Dom: eval(x.dom, env, c), Rng: eval(x.rng, env, c)}
+	fs.Bad = nonSetErr(fs.Dom, x.dom)
+	if fs.Bad == nil {
+		fs.Bad = nonSetErr(fs.Rng, x.rng)
+	}
+	return fs
 }
 
 func (x *nRecord) eval(env *Env, c *Ctx) value.Value {
@@ -545,7 +550,13 @@ func (x *nRecordSet) eval(env *Env, c *Ctx) value.Value {
 		sets[i] = eval(v, env, c)
 	}
 	r := value.MakeRecord(x.names, sets)
-	return &value.RecordSet{Names: r.Names, Sets: r.Vals}
+	rs := &value.RecordSet{Names: r.Names, Sets: r.Vals}
+	for i, v := range x.sets {
+		if rs.Bad = nonSetErr(sets[i], v); rs.Bad != nil {
+			break
+		}
+	}
+	return rs
 }
 
 func (x *nExcept) eval(env *Env, c *Ctx) value.Value {
@@ -570,7 +581,77 @@ func (x *nFuncApp) eval(env *Env, c *Ctx) value.Value {
 		}
 		arg = &value.Tuple{Elems: t}
 	}
-	return applyFcn(f, arg)
+	if fc, ok := x.fn.(*nFuncCons); ok {
+		return applyCons(fc, f, arg)
+	}
+	return applyAt(x, f, arg)
+}
+
+// applyAt applies f to arg, failing as TLC does at the application x.
+func applyAt(x Node, f, arg value.Value) value.Value {
+	switch fv := f.(type) {
+	case *value.Tuple:
+		n, ok := arg.(value.Int)
+		if !ok {
+			failAt(x, "Attempted to apply tuple\n%s\nto non-integer argument %s", value.String(fv), value.String(arg))
+		}
+		if n < 1 || int(n) > len(fv.Elems) {
+			failAt(x, "Attempted to apply tuple\n%s\nto integer %d which is out of domain.", value.String(fv), int64(n))
+		}
+		return fv.Elems[n-1]
+	case *value.Func:
+		if i, ok := lookupAt(x, fv.Keys, arg); ok {
+			return fv.Vals[i]
+		}
+		failAt(x, "Attempted to apply function:\n%s\nto argument %s, which is not in the domain of the function.", value.String(fv), value.String(arg))
+	case *value.OpVal:
+		failAt(x, "Attempted to apply the operator %s as a function.", fv.Name)
+	}
+	if !value.IsFcn(f) {
+		failAt(x, "A non-function (%s) was applied as a function.", value.String(f))
+	}
+	v, ok := value.Apply(f, arg)
+	if !ok {
+		failAt(x, "Attempted to apply function:\n%s\nto argument %s, which is not in the domain of the function.", value.String(f), value.String(arg))
+	}
+	return v
+}
+
+// lookupAt is LookupStrict with comparison errors located at x.
+func lookupAt(x Node, keys []value.Value, arg value.Value) (i int, ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			if e, isErr := r.(*value.Error); isErr && e.Loc == "" {
+				e.Loc = nodeLoc(x)
+			}
+			panic(r)
+		}
+	}()
+	return value.LookupStrict(keys, arg)
+}
+
+// applyCons applies a function written as a constructor, [x \in S |-> e][a]: TLC checks a
+// against the constructor's domain and reports a miss without a location.
+func applyCons(fc *nFuncCons, f, arg value.Value) value.Value {
+	if !value.IsFcn(f) || !explicitValue(f) {
+		return applyFcn(f, arg)
+	}
+	if len(fc.bounds) > 1 || len(fc.bounds[0].names) > 1 {
+		if v, ok := value.Apply(f, arg); ok {
+			return v
+		}
+		value.Fail("Attempted to apply function to argument %s, which is not in the domain of the function.", value.String(arg))
+	}
+	keys, vals := value.FcnParts(f)
+	if _, lazy := f.(*value.LazyFunc); !lazy {
+		if i, ok := value.LookupStrict(keys, arg); ok {
+			return vals[i]
+		}
+	} else if v, ok := value.Apply(f, arg); ok {
+		return v
+	}
+	value.Fail("In applying the function\n%s,\nthe first argument is:\n%s\nwhich is not in its domain.\n", value.String(f), value.String(arg))
+	return nil
 }
 
 func (x *nDot) eval(env *Env, c *Ctx) value.Value {
@@ -580,7 +661,7 @@ func (x *nDot) eval(env *Env, c *Ctx) value.Value {
 	}
 	v, ok := value.Apply(r, x.field)
 	if !ok {
-		value.Fail("Attempted to access nonexistent field '%s' of record\n%s", x.field.Text(), value.String(r))
+		failAt(x, "Attempted to access nonexistent field '%s' of record\n%s", x.field.Text(), value.String(r))
 	}
 	return v
 }
@@ -632,7 +713,7 @@ func (x *nEq) eval(env *Env, c *Ctx) value.Value {
 }
 
 func (x *nIn) eval(env *Env, c *Ctx) value.Value {
-	m := value.Member(eval(x.x, env, c), eval(x.s, env, c))
+	m := value.Member(eval(x.x, env, c), setAt(eval(x.s, env, c), x.s))
 	return value.Bool(m != x.neg)
 }
 
@@ -758,4 +839,46 @@ func (x *nInstCall) eval(env *Env, c *Ctx) value.Value {
 	c.pushInst(x.inst, vals)
 	defer c.popInst(x.inst)
 	return eval(x.body, env, c)
+}
+
+// enumAt enumerates the set v that the expression n produced, failing at n.
+func enumAt(v value.Value, n Node) *value.Set {
+	if !value.IsSet(v) {
+		failAt(n, "Attempted to use the non-set value:\n%s\nas a set.", value.String(v))
+	}
+	if !isEnumerable(v) {
+		failAt(n, "Attempted to enumerate the non-enumerable set %s.", value.String(v))
+	}
+	return value.Enumerate(v)
+}
+
+func (x *nDomain) eval(env *Env, c *Ctx) value.Value {
+	f := eval(x.arg, env, c)
+	switch v := f.(type) {
+	case *value.Tuple:
+		return &value.Interval{Lo: 1, Hi: int64(len(v.Elems))}
+	case *value.LazyFunc:
+		return v.Dom
+	}
+	if !value.IsFcn(f) {
+		failAt(x, "Attempted to apply the operator DOMAIN to the non-function value\n%s", value.String(f))
+	}
+	keys, _ := value.FcnParts(f)
+	return &value.Set{Elems: keys}
+}
+
+func explicitValue(v value.Value) bool {
+	switch v.(type) {
+	case *value.Tuple, *value.Record, *value.Func:
+		return true
+	}
+	return false
+}
+
+// nonSetErr is the error for using v, the value of n, as a set, or nil if v is a set.
+func nonSetErr(v value.Value, n Node) *value.Error {
+	if value.IsSet(v) {
+		return nil
+	}
+	return &value.Error{Msg: "Attempted to use the non-set value:\n" + value.String(v) + "\nas a set.", Loc: nodeLoc(n)}
 }

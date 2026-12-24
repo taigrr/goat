@@ -195,7 +195,11 @@ type Product struct{ Sets []Value }
 func (*Product) Kind() Kind { return KProduct }
 
 // FuncSet is [Dom -> Rng].
-type FuncSet struct{ Dom, Rng Value }
+type FuncSet struct {
+	Dom, Rng Value
+	// Bad, when set, is the error enumerating the set raises (a component is not a set).
+	Bad *Error
+}
 
 func (*FuncSet) Kind() Kind { return KFuncSet }
 
@@ -203,6 +207,7 @@ func (*FuncSet) Kind() Kind { return KFuncSet }
 type RecordSet struct {
 	Names []Str
 	Sets  []Value
+	Bad   *Error
 }
 
 func (*RecordSet) Kind() Kind { return KRecordSet }
@@ -268,9 +273,21 @@ func (*OpVal) Kind() Kind { return KOpVal }
 // --- errors ---
 
 // Error is an evaluation error raised by value operations; evaluators recover it.
-type Error struct{ Msg string }
+type Error struct {
+	Msg string
+	// Loc, when set, is the location of the expression the error is about.
+	Loc string
+}
 
 func (e *Error) Error() string { return e.Msg }
+
+// Located is the message with its location, as TLC prints it for errors in states.
+func (e *Error) Located() string {
+	if e.Loc == "" {
+		return e.Msg
+	}
+	return e.Msg + "\n(evaluating the expression at " + e.Loc + ")"
+}
 
 // Fail raises an evaluation error.
 func Fail(format string, a ...any) {

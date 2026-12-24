@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Evaluating invariant Inv failed.\\nAttempted to use the non-set value:\\n1\\nas a set.\\n(evaluating the expression at line 6, col 9 to line 6, col 9 of module R)\",\"generated\":1,\"distinct\":1,\"queue\":1,\"depth\":1,\"trace\":[{\"action\":null,\"state\":{\"x\":\"0\"}}]}\n"
+}

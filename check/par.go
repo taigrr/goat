@@ -220,7 +220,7 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 		}
 		w.Level = int64(it.level + 1)
 		for _, pr := range s.Constraints {
-			ok, f := safeEval(s, pr.Node, w, next, nil)
+			ok, f := safeEval(s, pr, w, next, nil)
 			if f != nil {
 				sc.errs().consErr, sc.errs().consName = f, pr.Name
 				exp.succs = append(exp.succs, sc)
@@ -249,7 +249,7 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 		} else {
 			sc.inv = -1
 			for k, pr := range c.invs {
-				ok, f := safeEval(s, pr.Node, w, next, nil)
+				ok, f := safeEval(s, pr, w, next, nil)
 				if f != nil {
 					sc.errs().invErr, sc.errs().invName, sc.inv = f, pr.Name, int16(k)
 					break
@@ -261,7 +261,7 @@ func (p *par) expand(w *eval.Worker, it qitem) (exp *expansion) {
 			}
 		}
 		for k, pr := range s.ImpliedActions {
-			ok, f := safeEval(s, pr.Node, w, vals, next)
+			ok, f := safeEval(s, pr, w, vals, next)
 			if f != nil {
 				sc.errs().actErr, sc.errs().actName, sc.act = f, pr.Name, int16(k)
 				break
@@ -336,9 +336,9 @@ func orderDependent(s *eval.Spec) bool { return s.OrderDependent() }
 func (c *checker) stopFailure(f *failure, kind, where string, tr []Step) {
 	switch e := f.val.(type) {
 	case *value.Error:
-		c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: kind, Where: where, Trace: tr})
+		c.stop(evalError(e, kind, where, tr))
 	case *eval.AssertError:
-		c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "assert", Trace: tr})
+		c.stop(assertError(e, kind, where, tr))
 	case *eval.Incomplete:
 		c.stop(&Result{Status: StatusIncomplete, Message: e.Error(), Trace: tr})
 	}
@@ -462,7 +462,8 @@ func (c *checker) expandHere(p *par, it qitem) *expansion {
 }
 
 // safeEval evaluates a predicate on a state (next == nil) or a step, catching evaluation errors.
-func safeEval(s *eval.Spec, n eval.Node, w *eval.Worker, st, next []value.Value) (ok bool, fl *failure) {
+func safeEval(s *eval.Spec, pr eval.Pred, w *eval.Worker, st, next []value.Value) (ok bool, fl *failure) {
+	n := pr.Node
 	defer func() {
 		if r := recover(); r != nil {
 			if r == value.ErrNewString {
@@ -484,7 +485,7 @@ func safeEval(s *eval.Spec, n eval.Node, w *eval.Worker, st, next []value.Value)
 	}
 	b, isB := v.(value.Bool)
 	if !isB {
-		value.Fail("A predicate is not a boolean: %s", value.String(v))
+		pr.NotBoolean(v)
 	}
 	return bool(b), nil
 }

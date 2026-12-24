@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Evaluating assumption line 4, col 8 to line 4, col 23 of module R failed.\\nThe first argument of Assert evaluated to FALSE; the second argument was:\\n3\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

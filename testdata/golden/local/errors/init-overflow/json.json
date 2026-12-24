@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Overflow when computing 2^31\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

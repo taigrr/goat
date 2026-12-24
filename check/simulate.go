@@ -182,7 +182,7 @@ func catchEval(c *checker, tr []Step, f func()) {
 		if r := recover(); r != nil {
 			switch e := r.(type) {
 			case *value.Error:
-				c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "eval", Trace: tr})
+				c.stop(evalError(e, "eval", "", tr))
 			case *eval.AssertError:
 				c.stop(&Result{Status: StatusError, Message: e.Msg, ErrorKind: "assert", Trace: tr})
 			case *eval.Incomplete:

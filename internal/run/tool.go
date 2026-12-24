@@ -36,6 +36,8 @@ var toolMsgs = []toolMsg{
 	{re: regexp.MustCompile(`^Error: Successor state is not completely specified`), code: 2109, class: 1, strip: "Error: ", follow: 1},
 	{re: regexp.MustCompile(`^Error: Assumption .* is false\.$`), code: 2104, class: 1, strip: "Error: "},
 	{re: regexp.MustCompile(`^Error: Parsing or semantic analysis failed\.$`), code: 3002, class: 1, strip: "Error: "},
+	{re: regexp.MustCompile(`^Error: Evaluating invariant .* failed\.$`), code: 2111, class: 1, strip: "Error: ", until: "Error: "},
+	{re: regexp.MustCompile(`^Error: Evaluating assumption .* failed\.$`), code: 2105, class: 1, strip: "Error: ", until: "Error: "},
 	{re: regexp.MustCompile(`^Error: TLC threw an unexpected exception\.$`), code: 1000, class: 1, strip: "Error: ", until: "Error: "},
 	{re: regexp.MustCompile(`^Error: `), code: 1000, class: 1, strip: "Error: ", until: "Error: "},
 	{re: regexp.MustCompile(`^Checking temporal properties for the `), code: 2192},
@@ -120,7 +122,7 @@ func toTool(w io.Writer, text string, depth int64) {
 					}
 				}
 			case t.until != "":
-				for i+1 < len(lines) && !strings.HasPrefix(lines[i+1], t.until) && !statsLine.MatchString(lines[i+1]) {
+				for i+1 < len(lines) && !strings.HasPrefix(lines[i+1], t.until) && !statsLine.MatchString(lines[i+1]) && !strings.HasPrefix(lines[i+1], "Finished in ") {
 					i++
 					body = append(body, lines[i])
 				}

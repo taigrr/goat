@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file R.tla\nSemantic processing of module R\nStarting... (T)\nComputing initial states...\nFinished computing initial states: 1 distinct state generated at T.\nError: TLC threw an unexpected exception.\nThis was probably caused by an error in the spec or model.\nSee the User Output or TLC Console for clues to what happened.\nThe exception was a java.lang.RuntimeException\n: Attempted to use the non-set value:\n3\nas a set.\n(evaluating the expression at line 5, col 30 to line 5, col 30 of module R)\nError: The behavior up to this point is:\nState 1: \u003cInitial predicate\u003e\nx = 0\n\n1 states generated, 1 distinct states found, 0 states left on queue.\nThe depth of the complete state graph search is 1.\nFinished in D\n"
+}

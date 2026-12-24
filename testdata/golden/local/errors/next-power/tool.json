@@ -1,0 +1,4 @@
+{
+ "exit": 150,
+ "stdout": "@!@!@STARTMSG 2262:0 @!@!@\nTLC2 Version V\n@!@!@ENDMSG 2262 @!@!@\n@!@!@STARTMSG 2187:0 @!@!@\nRunning breadth-first search B\n@!@!@ENDMSG 2187 @!@!@\n@!@!@STARTMSG 2220:0 @!@!@\nStarting SANY...\n@!@!@ENDMSG 2220 @!@!@\nParsing file R.tla\n***Parse Error***\n  Precedence conflict between ops ^ in block line 5, col 20 to line 5, col 20 of module R and -..\n@!@!@STARTMSG 3002:1 @!@!@\nParsing or semantic analysis failed.\n@!@!@ENDMSG 3002 @!@!@\n@!@!@STARTMSG 2186:0 @!@!@\nFinished in D\n@!@!@ENDMSG 2186 @!@!@\n"
+}

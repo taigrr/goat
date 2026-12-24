@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Evaluating assumption line 4, col 8 to line 4, col 24 of module R failed.\\nAttempted to use the non-set value:\\n3\\nas a set.\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}

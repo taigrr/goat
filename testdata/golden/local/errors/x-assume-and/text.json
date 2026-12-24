@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "TLC2 Version V\nRunning breadth-first search B\nParsing file R.tla\nSemantic processing of module R\nStarting... (T)\nComputing initial states...\nError: Evaluating assumption line 2, col 8 to line 2, col 16 of module R failed.\nAttempted to evaluate an expression as a boolean, but it was the non-boolean value:\n4\nFinished in D\n"
+}

@@ -1,0 +1,4 @@
+{
+ "exit": 255,
+ "stdout": "{\"status\":\"error\",\"message\":\"Evaluating assumption line 4, col 9 to line 4, col 28 of module R failed.\\nAttempted to evaluate a CASE expression in which none of the conditions were true.\",\"generated\":0,\"distinct\":0,\"queue\":0,\"depth\":0}\n"
+}
