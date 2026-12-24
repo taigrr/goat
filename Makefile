@@ -1,4 +1,4 @@
-ORACLE ?= /tmp/research-everystate/target/release/everystate
+ORACLE ?= /tmp/es042/everystate
 export CGO_ENABLED=0
 export TMPDIR := /tmp
 

@@ -20,9 +20,15 @@ not read or translated. Its test inputs are vendored under testdata/upstream/ wi
   `testdata/sim`; `tools/extract-corpus.mjs`; `bench/`
 
 ## Current status (summary)
-Compat: every mode passes except workers/liveness{,-view,-symmetry} (TLC's choice of
-counterexample cycle). goat beats everystate at 32 workers on every bench spec. Open:
-PlusCal, TLC fingerprints (dot node names, liveness cycle order), IOUtils serialization.
+Compat: 3092/3092 runs pass (462 cases; text, json, -workers 8, -tool, dot, dump), including
+workers/liveness{,-view,-symmetry}, a 238-case evaluation-error corpus (testdata/local/errors)
+and temporal-branch cases (testdata/local/temporal-*), all recorded from the everystate 0.4.2
+binary. goat beats everystate at 32 workers on every bench spec.
+Out of scope: PlusCal; everystate's fingerprint values (dot node names; the harness renumbers
+them); narrow pretty-printer widths (never used by the checker).
+
+Oracle: `gh release download v0.4.2 -R mattzcarey/everystate -p 'everystate-<os>-<arch>.tar.gz'`,
+then `make golden ORACLE=/path/to/everystate` (or `bin/compat -record -oracle ... -run <case>`).
 
 ## Milestones
 - [x] M0 skeleton, LICENSE, harness, corpus (115 cases x 2 modes), baseline
@@ -198,3 +204,23 @@ Compat: **224/230 (97.4%)**. Remaining: workers/liveness, -view, -symmetry (TLC'
 - Compat with all modes (text, json, text/json -w8, tool, tool-json, dot, dump): everything
   except workers/liveness{,-view,-symmetry} matches. Large dot/dump goldens (>300 KB) are not
   kept; the harness skips them.
+
+## Completion pass
+- Liveness counterexample cycle as TLC prints it: from the loop entry, a shortest path to the
+  SCC member the search discovered last, that member's first edge, then the shortest path back
+  (with any unmet fairness/promise conditions visited in between). workers/liveness* pass.
+- IOUtils natively: IOEnv, atoi, IOExec/IOEnvExec/IOExecTemplate/IOEnvExecTemplate,
+  IOSerialize/IODeserialize in TLC's value-stream format (compression unsupported, as in
+  everystate), TXT Serialize/Deserialize. IOUtilsTests is a compat case.
+- Native Bitwise (&, |, ^^, Not, shiftR) and a quadratic CausalOrder (the community tests
+  timed out on slow machines).
+- Evaluation errors match everystate: messages located with "(evaluating the expression at
+  ...)" where it locates them; Init/Next errors framed as TLC's unexpected exception;
+  invariant errors "Evaluating invariant X failed." (text exit 76, -json 255); assumption
+  evaluation errors are status error (255), only a FALSE assumption is status assumption (10);
+  32-bit integer overflow; TLC's application, membership, equality and cardinality messages;
+  operator spans start inside a parenthesized first operand.
+- "satisfiability problem has N branches" and "Checking N branches of temporal properties"
+  with N from the DNF of the negated properties; \AA/\EE properties are rejected before the
+  search.
+- Harness: macOS /private/tmp path normalization; conformance cases run in text and json only.
