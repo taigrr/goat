@@ -300,6 +300,8 @@ type liveness struct {
 	w     *eval.Worker
 	// partial restricts the graph to the expanded states (periodic checks)
 	partial bool
+	// disc is the discovery order of the last Tarjan search that ran.
+	disc map[int32]int
 }
 
 type pedge struct {
@@ -433,6 +435,7 @@ func (l *liveness) initial() []int32 {
 // order (restricted to edges accepted by keep); found returns true to stop.
 func (l *liveness) tarjan(roots []int32, members map[int32]bool, keep func(from int32, e pedge) bool, found func(scc []int32) bool) bool {
 	index := map[int32]int{}
+	l.disc = index
 	low := map[int32]int{}
 	onStack := map[int32]bool{}
 	var stack []int32
@@ -509,6 +512,8 @@ func (l *liveness) tarjan(roots []int32, members map[int32]bool, keep func(from 
 type violation struct {
 	members map[int32]bool
 	keep    func(from int32, e pedge) bool
+	// last is the member the search that found the SCC discovered last.
+	last int32
 }
 
 func (l *liveness) eaKeep(from int32, e pedge) bool {
@@ -587,7 +592,7 @@ func (l *liveness) find() *violation {
 	l.tarjan(roots, nil, nil, func(scc []int32) bool {
 		if len(l.b.ea) == 0 {
 			if l.accepting(scc, nil) {
-				res = &violation{members: setOf(scc)}
+				res = &violation{members: setOf(scc), last: l.lastDiscovered(scc)}
 				return true
 			}
 			return false
@@ -595,13 +600,23 @@ func (l *liveness) find() *violation {
 		members := setOf(scc)
 		return l.tarjan(scc, members, l.eaKeep, func(sub []int32) bool {
 			if l.accepting(sub, l.eaKeep) {
-				res = &violation{members: setOf(sub), keep: l.eaKeep}
+				res = &violation{members: setOf(sub), keep: l.eaKeep, last: l.lastDiscovered(sub)}
 				return true
 			}
 			return false
 		})
 	})
 	return res
+}
+
+func (l *liveness) lastDiscovered(scc []int32) int32 {
+	last := scc[0]
+	for _, v := range scc {
+		if l.disc[v] > l.disc[last] {
+			last = v
+		}
+	}
+	return last
 }
 
 func setOf(xs []int32) map[int32]bool {
@@ -746,6 +761,25 @@ func (l *liveness) counterexample(v *violation) lasso {
 	}
 	markNode(entry)
 	cur := entry
+	// TLC's cycle first runs to the member its search discovered last and takes that
+	// member's first edge, then fulfils what is left and returns.
+	if v.last != entry {
+		if _, path := l.bfsPath([]int32{cur}, in, func(_ int32, e pedge) bool { return e.to == v.last }); path != nil {
+			for _, e := range path {
+				markEdge(cur, e)
+				cur = e.to
+			}
+			lz.cycle = append(lz.cycle, path...)
+		}
+	}
+	for _, e := range l.successors(cur) {
+		if in(cur, e) {
+			markEdge(cur, e)
+			lz.cycle = append(lz.cycle, e)
+			cur = e.to
+			break
+		}
+	}
 	for pending() {
 		_, path := l.bfsPath([]int32{cur}, in, func(from int32, e pedge) bool {
 			for i, g := range l.b.ae {

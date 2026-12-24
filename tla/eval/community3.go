@@ -453,48 +453,43 @@ func init() {
 		for i, l := range log {
 			clocks[i] = call1(c, clock, l)
 		}
-		before := func(a, b value.Value) bool { // a happened before b
-			ka, va := value.FcnParts(value.Strict(a))
-			kb, vb := value.FcnParts(value.Strict(b))
-			get := func(ks, vs []value.Value, k value.Value) int64 {
-				for i, x := range ks {
-					if equalNoFail(x, k) {
-						return int64(vs[i].(value.Int))
-					}
-				}
-				return 0
-			}
-			strict := false
-			for _, k := range append(append([]value.Value(nil), ka...), kb...) {
-				x, y := get(ka, va, k), get(kb, vb, k)
-				if x > y {
-					return false
-				}
-				if x < y {
-					strict = true
+		vcs := make([]vclock, len(clocks))
+		for i, cl := range clocks {
+			vcs[i] = newVClock(cl)
+		}
+		// preds[i] counts the entries that happened before entry i and are not yet output.
+		preds := make([]int, len(log))
+		succs := make([][]int, len(log))
+		for i := range log {
+			for j := range log {
+				if j != i && vcs[j].before(vcs[i]) {
+					preds[i]++
+					succs[j] = append(succs[j], i)
 				}
 			}
-			return strict
 		}
 		done := make([]bool, len(log))
-		var out []value.Value
+		out := make([]value.Value, 0, len(log))
 		for len(out) < len(log) {
+			next := -1
 			for i := range log {
-				if done[i] {
-					continue
+				if !done[i] && preds[i] == 0 {
+					next = i
+					break
 				}
-				ready := true
-				for j := range log {
-					if !done[j] && j != i && before(clocks[j], clocks[i]) {
-						ready = false
+			}
+			if next < 0 { // a cycle: output the first remaining entry, as the search did
+				for i := range log {
+					if !done[i] {
+						next = i
 						break
 					}
 				}
-				if ready {
-					done[i] = true
-					out = append(out, log[i])
-					break
-				}
+			}
+			done[next] = true
+			out = append(out, log[next])
+			for _, k := range succs[next] {
+				preds[k]--
 			}
 		}
 		return &value.Tuple{Elems: out}
@@ -566,4 +561,55 @@ func init() {
 		}
 		return value.Bool(true)
 	}})
+}
+
+// vclock is a vector clock (a function from nodes to counters) indexed by key fingerprint.
+type vclock struct {
+	keys []value.Value
+	vals []int64
+	idx  map[uint64][]int
+}
+
+func newVClock(v value.Value) vclock {
+	ks, vs := value.FcnParts(value.Strict(v))
+	vc := vclock{keys: ks, vals: make([]int64, len(vs)), idx: make(map[uint64][]int, len(ks))}
+	for i, k := range ks {
+		vc.vals[i] = int64(vs[i].(value.Int))
+		h := value.Fingerprint(0, k)
+		vc.idx[h] = append(vc.idx[h], i)
+	}
+	return vc
+}
+
+func (vc vclock) get(k value.Value) int64 {
+	for _, i := range vc.idx[value.Fingerprint(0, k)] {
+		if equalNoFail(vc.keys[i], k) {
+			return vc.vals[i]
+		}
+	}
+	return 0
+}
+
+// before reports whether vc happened before other: no counter larger, and one smaller.
+func (vc vclock) before(other vclock) bool {
+	strict := false
+	for i, k := range vc.keys {
+		x, y := vc.vals[i], other.get(k)
+		if x > y {
+			return false
+		}
+		if x < y {
+			strict = true
+		}
+	}
+	for i, k := range other.keys {
+		x, y := vc.get(k), other.vals[i]
+		if x > y {
+			return false
+		}
+		if x < y {
+			strict = true
+		}
+	}
+	return strict
 }

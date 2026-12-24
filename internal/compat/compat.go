@@ -29,6 +29,15 @@ type Case struct {
 	Env  map[string]string `json:"env,omitempty"`
 }
 
+// Supports reports whether the case can be run in mode m: conformance cases (goat conform)
+// have no -workers, -tool or -dump options and are compared in text and json only.
+func (c Case) Supports(m Mode) bool {
+	if len(c.Args) > 0 && c.Args[0] == "conform" {
+		return m.Name == "text" || m.Name == "json"
+	}
+	return true
+}
+
 // Mode is an output flavour a case is run in.
 type Mode struct {
 	Name  string
@@ -160,11 +169,14 @@ var normalizers = []struct {
 // Normalize removes run-dependent text: times, banners, rates and the scratch directory.
 func Normalize(s, dir string) string {
 	if dir != "" {
-		s = strings.ReplaceAll(s, dir+string(filepath.Separator), "")
-		s = strings.ReplaceAll(s, dir, ".")
+		// The resolved path may contain dir (macOS: /private/tmp/x contains /tmp/x), so it
+		// is replaced first.
 		if real, err := filepath.EvalSymlinks(dir); err == nil && real != dir {
 			s = strings.ReplaceAll(s, real+string(filepath.Separator), "")
+			s = strings.ReplaceAll(s, real, ".")
 		}
+		s = strings.ReplaceAll(s, dir+string(filepath.Separator), "")
+		s = strings.ReplaceAll(s, dir, ".")
 	}
 	for _, n := range normalizers {
 		s = n.re.ReplaceAllString(s, n.repl)

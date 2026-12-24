@@ -68,7 +68,9 @@ func main() {
 			continue
 		}
 		for _, m := range sel {
-			todo = append(todo, job{c, m})
+			if c.Supports(m) {
+				todo = append(todo, job{c, m})
+			}
 		}
 	}
 	ctx := context.Background()
