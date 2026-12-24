@@ -175,7 +175,7 @@ func (b *ltlBuilder) conv(n Node, env *Env, neg bool) *LTL {
 	if n.level() <= LAction {
 		return b.atom(n, env, neg)
 	}
-	tfail("TLC cannot handle this temporal formula: " + spanText(n.span()))
+	tfail("TLC cannot handle the temporal formula at " + nodeLoc(n))
 	return nil
 }
 
@@ -231,4 +231,52 @@ func (s *Spec) EvalAtom(a *LTL, w *Worker, st, next []value.Value) bool {
 		value.Fail("A temporal formula's predicate is not a boolean: %s", value.String(v))
 	}
 	return bool(b) != a.Neg
+}
+
+// TemporalBranches is the number of branches TLC splits the negated temporal properties
+// into: the disjuncts of their disjunctive normal form over temporal subformulas.
+// It fails with a *TemporalError when TLC cannot handle a property.
+func (s *Spec) TemporalBranches() (n int, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			te, ok := r.(*TemporalError)
+			if !ok {
+				panic(r)
+			}
+			err = te
+		}
+	}()
+	for _, p := range s.Temporal {
+		n += ltlBranches(s.ToLTL(p.Node, true))
+	}
+	return n, nil
+}
+
+func ltlBranches(f *LTL) int {
+	switch f.Op {
+	case "and":
+		n := 1
+		for _, k := range f.Kids {
+			n *= ltlBranches(k)
+		}
+		return n
+	case "or":
+		// a disjunction of state formulas and []<> formulas is one fairness-shaped condition
+		temporal := false
+		for _, k := range f.Kids {
+			infOften := k.Op == "box" && len(k.Kids) == 1 && k.Kids[0].Op == "dia"
+			if k.Op != "atom" && k.Op != "true" && k.Op != "false" && !infOften {
+				temporal = true
+			}
+		}
+		if !temporal {
+			return 1
+		}
+		n := 0
+		for _, k := range f.Kids {
+			n += ltlBranches(k)
+		}
+		return n
+	}
+	return 1
 }

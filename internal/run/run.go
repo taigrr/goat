@@ -222,10 +222,27 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 		}
 		return Outcome{Exit: ExitCode(res), Spec: s, AssumeMessage: res.Message, Result: res}
 	}
-	if text {
-		for range s.Temporal {
-			fmt.Fprintln(out, "Implied-temporal checking--satisfiability problem has 1 branches.")
+	branches := 0
+	if len(s.Temporal) > 0 {
+		var err error
+		if branches, err = s.TemporalBranches(); err != nil {
+			res := &check.Result{Status: check.StatusError, ErrorKind: "assert", Message: err.Error()}
+			if o.JSON {
+				out.Write(trace.JSON(s, res))
+				out.WriteByte('\n')
+			} else {
+				fmt.Fprintln(out, "Computing initial states...")
+				trace.Banner(out, res.Message)
+				finish()
+			}
+			if dump != nil && dump.Dot {
+				io.WriteString(dump.W, "strict digraph DiskGraph {\nnodesep=0.35;\nsubgraph cluster_graph {\ncolor=\"white\";\n}\n}\n")
+			}
+			return Outcome{Exit: exitError, Spec: s, Result: res}
 		}
+	}
+	if text && branches > 0 {
+		fmt.Fprintf(out, "Implied-temporal checking--satisfiability problem has %d branches.\n", branches)
 	}
 	if o.Simulate {
 		return simulate(ctx, o, s, out, finish)
@@ -253,10 +270,10 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 				st.Depth, now(), commas(st.Generated), commas(st.Distinct), commas(st.Queue))
 		}
 		opts.OnLiveness = func(st check.Stats) {
-			fmt.Fprintf(out, "Checking temporal properties for the complete state space with %d total distinct states at (%s)\n", st.Distinct, now())
+			fmt.Fprintf(out, "Checking %stemporal properties for the complete state space with %d total distinct states at (%s)\n", branchWord(branches), st.Distinct*int64(max(branches, 1)), now())
 		}
 		opts.OnPartialLiveness = func(n int64) {
-			fmt.Fprintf(out, "Checking temporal properties for the current state space with %d total distinct states at (%s)\n", n, now())
+			fmt.Fprintf(out, "Checking %stemporal properties for the current state space with %d total distinct states at (%s)\n", branchWord(branches), n*int64(max(branches, 1)), now())
 		}
 		opts.OnLivenessDone = func() {
 			fmt.Fprintf(out, "Finished checking temporal properties in 00s at %s\n", now())
@@ -528,4 +545,11 @@ func Conform(o ConformOptions, w io.Writer) int {
 		r.Text(out)
 	}
 	return r.Exit
+}
+
+func branchWord(n int) string {
+	if n > 1 {
+		return fmt.Sprintf("%d branches of ", n)
+	}
+	return ""
 }

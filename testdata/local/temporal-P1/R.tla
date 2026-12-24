@@ -1,0 +1,11 @@
+---- MODULE R ----
+EXTENDS Naturals
+VARIABLE x
+Init == x = 0
+Next == x' = (x + 1) % 3
+Spec == Init /\ [][Next]_x /\ WF_x(Next)
+P1 == []<>(x = 1) \/ <>[](x = 2)
+P2 == <>(x = 2) /\ (<>(x = 1) \/ [](x < 5))
+P3 == \AA y : TRUE
+P4 == \EE y : []TRUE
+====

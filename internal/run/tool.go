@@ -40,7 +40,7 @@ var toolMsgs = []toolMsg{
 	{re: regexp.MustCompile(`^Error: Evaluating assumption .* failed\.$`), code: 2105, class: 1, strip: "Error: ", until: "Error: "},
 	{re: regexp.MustCompile(`^Error: TLC threw an unexpected exception\.$`), code: 1000, class: 1, strip: "Error: ", until: "Error: "},
 	{re: regexp.MustCompile(`^Error: `), code: 1000, class: 1, strip: "Error: ", until: "Error: "},
-	{re: regexp.MustCompile(`^Checking temporal properties for the `), code: 2192},
+	{re: regexp.MustCompile(`^Checking (\d+ branches of )?temporal properties for the `), code: 2192},
 	{re: regexp.MustCompile(`^Finished checking temporal properties`), code: 2267},
 	{re: regexp.MustCompile(`^Model checking completed\. No error has been found\.$`), code: 2193, follow: 3},
 	{re: regexp.MustCompile(`^\d+ states generated, \d+ distinct states found, \d+ states left on queue\.$`), code: 2199},
