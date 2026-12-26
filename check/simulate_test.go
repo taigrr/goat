@@ -2,6 +2,7 @@ package check_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -30,7 +31,7 @@ func TestSimulate(t *testing.T) {
 		num          int64
 		depth        int
 	}{
-		{"DieHard", check.StatusInvariant, 2000, 0},
+		{"DieHard", check.StatusInvariant, 50000, 0},
 		{"Mono", check.StatusActionProperty, 200, 0},
 		{"Live", check.StatusLiveness, 200, 0},
 		{"Bounded", check.StatusOK, 7, 3},
@@ -50,6 +51,44 @@ func TestSimulate(t *testing.T) {
 			}
 			if c.status != check.StatusOK && len(r.Trace) == 0 {
 				t.Errorf("%s: no trace", c.spec)
+			}
+		}
+	}
+}
+
+func TestSimulateWorkers(t *testing.T) {
+	cases := []struct {
+		spec  string
+		num   int64
+		depth int
+	}{
+		{"DieHard", 2000, 0},
+		{"Mono", 200, 0},
+		{"Live", 200, 0},
+		{"Bounded", 7, 3},
+		{"Stuck", 50, 0},
+		{"DieHard", 0, 0},
+	}
+	for _, c := range cases {
+		for seed := int64(1); seed <= 3; seed++ {
+			var want string
+			for _, workers := range []int{1, 4, 16} {
+				r, sim, err := check.Simulate(context.Background(), load(t, c.spec), check.SimOptions{Num: c.num, Depth: c.depth, Seed: seed, Aril: 5, Workers: workers})
+				if err != nil {
+					t.Fatal(err)
+				}
+				got := fmt.Sprintf("%s %s %+v %+v", r.Status, r.Name, r.Stats, *sim)
+				for _, st := range r.Trace {
+					if st.Action != nil {
+						got += " " + st.Action.Name
+					}
+					got += fmt.Sprint(st.State)
+				}
+				if workers == 1 {
+					want = got
+				} else if got != want {
+					t.Errorf("%s seed %d workers %d:\n%s\nwant\n%s", c.spec, seed, workers, got, want)
+				}
 			}
 		}
 	}

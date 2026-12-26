@@ -184,6 +184,9 @@ Compat: **224/230 (97.4%)**. Remaining: workers/liveness, -view, -symmetry (TLC'
   that returns to one of its states) checked with the liveness engine on that lasso. Text and
   -json follow everystate's simulation output (mode, traces, seed, aril, distinct/queue -1).
   The random choices differ from everystate's (as everystate's differ from TLC's).
+  Behaviour i draws from its own PCG stream (seed, aril ^ mix(i)), so -workers N generates
+  behaviours in parallel with the same traces, counts and statistics as -workers 1 (the lowest
+  index violation is reported). This changed the per-seed output of earlier goat versions once.
 - `-lncheck default|final|off`: periodic temporal checks on the expanded part of the graph at
   65536 expanded states, then at every fourfold growth (GOAT_LNCHECK_FIRST /
   EVERYSTATE_LNCHECK_FIRST override the first threshold), stopping on a violation; final checks
