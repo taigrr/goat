@@ -52,7 +52,7 @@ func checkSpec(ctx context.Context, _ *mcp.CallToolRequest, in checkInput) (*mcp
 		workers = runtime.NumCPU()
 	}
 	res, err := goat.CheckSource(ctx, goat.Source{Module: in.Spec, Config: in.Cfg, Modules: in.Modules},
-		goat.Options{Workers: workers, NoDeadlock: in.NoDeadlock, Text: in.Text})
+		goat.Options{Workers: workers, NoDeadlock: in.NoDeadlock, Text: in.Text, Sandbox: true})
 	if err != nil {
 		return nil, checkOutput{}, err
 	}
@@ -99,7 +99,7 @@ type conformOutput struct {
 }
 
 func conformTrace(ctx context.Context, _ *mcp.CallToolRequest, in conformInput) (*mcp.CallToolResult, conformOutput, error) {
-	res, err := goat.ConformSource(ctx, goat.Source{Module: in.Spec, Config: in.Cfg, Modules: in.Modules}, goat.ConformOptions{
+	res, err := goat.ConformSource(ctx, goat.Source{Module: in.Spec, Config: in.Cfg, Modules: in.Modules}, goat.ConformOptions{Sandbox: true,
 		Trace: in.Trace, Hidden: in.Hidden, Stutter: in.Stutter, Behavior: in.Behavior, Limit: in.Limit,
 		NoConstraints: in.NoConstraints, Text: in.Text})
 	if err != nil {

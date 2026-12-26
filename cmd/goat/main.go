@@ -37,7 +37,7 @@ var ignored = map[string]bool{"-cleanup": true, "-terse": true, "-nowarning": tr
 	"-modelcheck": true, "-noTE": true, "-debug": true, "-generateSpecTE": true}
 
 func main() {
-	if pf := os.Getenv("EVERYSTATE_GO_CPUPROFILE"); pf != "" {
+	if pf := os.Getenv("GOAT_CPUPROFILE"); pf != "" {
 		f, err := os.Create(pf)
 		if err == nil {
 			pprof.StartCPUProfile(f)
@@ -48,7 +48,7 @@ func main() {
 	code := runCLI(os.Args[1:], out)
 	out.Flush()
 	pprof.StopCPUProfile()
-	if pf := os.Getenv("EVERYSTATE_GO_MEMPROFILE"); pf != "" {
+	if pf := os.Getenv("GOAT_MEMPROFILE"); pf != "" {
 		if f, err := os.Create(pf); err == nil {
 			pprof.Lookup("allocs").WriteTo(f, 0)
 			f.Close()
@@ -67,6 +67,9 @@ func runCLI(args []string, out *bufio.Writer) int {
 		switch {
 		case a == "-help" || a == "-h" || a == "--help":
 			usage(out)
+			return 0
+		case a == "-version" || a == "--version":
+			fmt.Fprintln(out, "goat", run.Version)
 			return 0
 		case a == "-config":
 			if i+1 >= len(args) {

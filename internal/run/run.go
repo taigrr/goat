@@ -24,8 +24,8 @@ import (
 	"github.com/taigrr/goat/trace"
 )
 
-// Version is the engine version printed in banners.
-const Version = "0.1.0"
+// Version is the engine version printed in banners; release builds set it with -ldflags.
+var Version = "dev"
 
 // Exit statuses.
 const (
@@ -200,13 +200,13 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 	for _, a := range s.Assumes {
 		t0 := time.Now()
 		res := checkAssume(s, a)
-		if os.Getenv("EVERYSTATE_GO_ASSUMETIME") != "" {
+		if os.Getenv("GOAT_ASSUMETIME") != "" {
 			fmt.Fprintf(os.Stderr, "%v %s\n", time.Since(t0), eval.SpanString(a.Span, a.Mod))
 		}
 		if res == nil {
 			continue
 		}
-		if os.Getenv("EVERYSTATE_GO_ALLASSUME") != "" {
+		if os.Getenv("GOAT_ALLASSUME") != "" {
 			fmt.Fprintln(out, "ASSUME FAILED: "+res.Message)
 			continue
 		}

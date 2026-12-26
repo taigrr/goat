@@ -282,7 +282,7 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 		frontier = nextLevel
 		phase[3] += time.Since(t3)
 	}
-	if os.Getenv("EVERYSTATE_GO_PARDEBUG") != "" {
+	if os.Getenv("GOAT_PARDEBUG") != "" {
 		fmt.Fprintf(os.Stderr, "levels: expand %v, winners %v, store %v, rest %v\n", phase[0], phase[1], phase[2], phase[3])
 	}
 	return c.finish(), nil

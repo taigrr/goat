@@ -31,7 +31,7 @@ def distinct(binary, d, spec, cfg):
 
 ap = argparse.ArgumentParser()
 ap.add_argument('--ours', default='bin/goat')
-ap.add_argument('--oracle', default='/tmp/research-everystate/target/release/everystate')
+ap.add_argument('--oracle', default='everystate')
 ap.add_argument('--workers', default='1,8,32')
 ap.add_argument('--reps', type=int, default=3)
 a = ap.parse_args()

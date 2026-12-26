@@ -1,24 +1,24 @@
 # goat
 
-goat is a clean-room Go reimplementation of [everystate](https://github.com/mattzcarey/everystate), a
-TLC-compatible TLA+ model checker. It ships as:
+goat is a TLA+ model checker written in Go, compatible with
+[TLC](https://github.com/tlaplus/tlaplus) and a clean-room reimplementation of
+[everystate](https://github.com/mattzcarey/everystate) 0.4.2. It ships as:
 
-- `goat`: a drop-in replacement for the everystate 0.4.2 command line (same flags, `.cfg`
-  handling, TLC-style text output, `-json` result object and exit codes); install or link it as
-  `everystate` where a tool expects that name;
-- a Go library (`github.com/taigrr/goat`);
-- `goat-mcp`: a Model Context Protocol server exposing `check_spec`, `parse_spec`,
-  `validate_spec` and `conform_trace`.
+- `goat`: a command line compatible with everystate's (flags, `.cfg` handling, TLC-style text,
+  `-json` result object, `-tool` framing, exit codes); install or link it as `everystate` where
+  a tool expects that name;
+- a Go library, `github.com/taigrr/goat`;
+- `goat-mcp`: a Model Context Protocol server.
 
-Static binaries (`CGO_ENABLED=0`), no runtime dependencies. License: 0BSD.
-
-Status: under development; see [PROGRESS.md](PROGRESS.md) for the milestone log and open issues.
+Static binaries, no runtime dependencies. License: 0BSD.
 
 ## Install
 
+Download a binary from the [releases](https://github.com/taigrr/goat/releases), or:
+
 ```sh
-CGO_ENABLED=0 go install github.com/taigrr/goat/cmd/goat@latest
-CGO_ENABLED=0 go install github.com/taigrr/goat/cmd/goat-mcp@latest
+go install github.com/taigrr/goat/cmd/goat@latest
+go install github.com/taigrr/goat/cmd/goat-mcp@latest
 ```
 
 ## Command line
@@ -26,16 +26,17 @@ CGO_ENABLED=0 go install github.com/taigrr/goat/cmd/goat-mcp@latest
 ```sh
 goat [options] SPEC[.tla]
 
-  -config FILE                  configuration file (default: SPEC.cfg)
-  -deadlock                     do not check for deadlock
-  -json                         print one JSON result object
-  -tool                         TLC's -tool message framing
-  -workers N|auto               search with N threads (the result is the same as with 1)
-  -lncheck default|final|off    when temporal properties are checked
+  -config FILE                      configuration file (default: SPEC.cfg)
+  -deadlock                         do not check for deadlock
+  -json                             print one JSON result object
+  -tool                             TLC's -tool message framing
+  -workers N|auto                   search with N threads (the result is the same as with 1)
+  -lncheck default|final|off        when temporal properties are checked
   -dump [dot[,actionlabels]] FILE   write the reachable state graph
-  -simulate [num=N]             random behaviours instead of all states
-  -depth N, -seed N, -aril N    simulation: steps per behaviour, random choices
-  -fp N, -metadir DIR, ...      accepted for compatibility
+  -simulate [num=N]                 random behaviours instead of all states
+  -depth N, -seed N, -aril N        simulation: steps per behaviour, random choices
+  -version                          print the version
+  -fp N, -metadir DIR, ...          accepted for compatibility
 ```
 
 | Exit | Meaning |
@@ -46,6 +47,7 @@ goat [options] SPEC[.tla]
 | 12 | invariant (or safety-shaped temporal property) violated |
 | 13 | liveness or action property violated |
 | 75 | successor state not completely specified |
+| 76 | error evaluating an invariant (text output; `-json` reports 255) |
 | 150 | parse or semantic error |
 | 151 | configuration error |
 | 255 | evaluation error |
@@ -58,23 +60,21 @@ goat [options] SPEC[.tla]
 ```
 
 Statuses: `ok`, `invariant`, `invariant-init`, `deadlock`, `action-property`, `liveness` (with
-`loopTo`: the index of the state the behaviour returns to, `-1` for stuttering), `assumption`,
-`error`, `incomplete`, `setup-error` (with `kind`: parse, semantic or config). TLC options without
-an effect on the result (`-fp`, `-metadir`, `-cleanup`, `-terse`, `-D...`, ...) are accepted.
+`loopTo`, the index of the state the behaviour returns to, `-1` for stuttering), `assumption`,
+`error`, `incomplete`, `setup-error` (with `kind`: parse, semantic or config).
 
-`-workers N` searches in parallel; the output (counts, traces, everything but the banner) is the
-same as with one worker. Temporal properties are checked periodically during the search (at
-65536 expanded states, then at every fourfold growth) and on the complete graph, as everystate
-does; `-lncheck final` checks once at the end.
+`-workers N` gives the same output (counts, traces, everything but the banner) as one worker.
+Temporal properties are checked periodically during the search (at 65536 expanded states, then
+at every fourfold growth) and on the complete graph; `-lncheck final` checks once at the end.
 
 ## Trace conformance
 
-```
+```sh
 goat conform -trace run.jsonl [-hidden N] [-stutter] [-behavior] [-limit N] [-json] Spec.tla
 ```
 
-Each line of the trace is an observation (`{"action":..,"state":{..}}`); goat reports whether
-some behaviour of the spec explains it, or the first line that cannot be matched and why.
+Each line of the trace is an observation, `{"action": ..., "state": {...}}`. goat reports whether
+some behaviour of the spec explains the trace, or the first line that cannot be matched and why.
 
 ## Library
 
@@ -84,18 +84,28 @@ res, err := goat.CheckSource(ctx, goat.Source{Module: tla, Config: cfg},
 if err != nil {
 	return err
 }
-if res.Status != "ok" {
+if res.Status != goat.StatusOK {
 	for _, step := range res.Trace {
 		fmt.Println(step.Action, step.State)
 	}
 }
 ```
 
-`goat.Check` checks files on disk; `goat.Conform` / `ConformSource` check a recorded trace; `Parse` and `Validate` parse a module or bind a
-configuration without checking. See [examples/library](examples/library/main.go). Checks run one
-at a time within a process (the string table is shared); each uses `Options.Workers` threads.
+- `goat.Check` checks files on disk; `CheckSource` checks text.
+- `goat.Conform` / `ConformSource` check a recorded trace against a spec.
+- `goat.Parse` and `goat.Validate` parse a module or bind a configuration without checking.
+- `Options.Sandbox` disables the operators that run commands, write files or read the
+  environment (`IOExec`, `IOSerialize`, `Serialize`, `JsonSerialize`, `CSVWrite`, `IOEnv`);
+  use it for untrusted specs. `Options.MaxStates` stops the search with `state-limit`.
+- Checks run one at a time within a process (the string table is shared); each uses
+  `Options.Workers` threads. The context cancels a running check.
+
+See [examples/library](examples/library/main.go).
+
 
 ## MCP server
+
+Specs run sandboxed (see `Options.Sandbox`).
 
 ```json
 {"mcpServers": {"goat": {"command": "goat-mcp"}}}
@@ -115,39 +125,38 @@ at a time within a process (the string table is shared); each uses `Options.Work
 - `tla/value`: TLC's values and their order (strings by interning order, model values first), the
   pretty printer TLC uses in traces, fingerprints, a compact pointer-free state encoding.
 - `tla/eval`: compiles definitions and evaluates expressions; enumerates initial states and
-  successors, splitting the next-state relation into actions as TLC names them; Naturals,
-  Integers, Sequences, FiniteSets, TLC, Bags (partly).
+  successors, splitting the next-state relation into actions as TLC names them; the standard
+  modules and the TLA+ CommunityModules (`stdlib/community`), with native versions of the
+  operators TLC implements in Java.
 - `check`: breadth-first search, invariants, constraints, VIEW, SYMMETRY, ALIAS, deadlock,
   implied invariants and actions, liveness (tableau x state graph with stuttering, Tarjan,
-  fairness expanded as TLC does). The parallel search is level-synchronous: workers expand a level
-  and claim new states in a sharded set keyed by (level, parent position, successor index); the
-  smallest key wins, so numbering and every statistic are those of the one-worker search.
+  fairness expanded as TLC does), random simulation. The parallel search is level-synchronous:
+  workers expand a level and claim new states in a sharded set keyed by (level, parent
+  position, successor index); the smallest key wins, so numbering and every statistic are those
+  of the one-worker search. Temporal properties are checked concurrently and their atoms are
+  precomputed by workers; simulation draws each behaviour from its own random stream, so its
+  output too is independent of the worker count.
 - `trace`: TLC-style text and the `-json` object. `cfg`: the `.cfg` parser.
+- `conform`: trace conformance.
 
 ## Compatibility
 
-The acceptance gate is a harness (`cmd/compat`) that runs a binary over a corpus and compares its
-normalized output (dates, durations, the banner) with outputs recorded from everystate 0.4.2:
+`cmd/compat` runs a binary over a corpus of 462 cases and compares its normalized output (dates,
+durations and the banner removed) with outputs recorded from the everystate 0.4.2 binary, in
+text, JSON, `-workers 8`, `-tool`, `-dump` and `-dump dot` modes; every run matches. The corpus
+holds everystate's test inputs (`testdata/upstream`, MIT), the TLA+ CommunityModules tests,
+trace-conformance cases (`testdata/conform`) and goat's own cases (`testdata/local`, including
+an evaluation-error matrix).
 
 ```sh
-make golden ORACLE=/path/to/everystate   # record
-make compat                               # compare bin/goat
-bin/compat -bin bin/goat -modes text,json,text-w8,json-w32 -run liveness
+make compat                                  # compare bin/goat with the recorded outputs
+make golden ORACLE=/path/to/everystate       # re-record them
+bin/compat -bin bin/goat -modes text,json,text-w8 -run liveness
 ```
 
-The corpus (`testdata/upstream`: everystate's test inputs under their MIT license, plus
-`testdata/local`) has 117 cases, compared in text, JSON, `-workers 8`/`32`, `-tool`, `-dump`
-and `-dump dot` modes. Everything matches except the counterexample cycle printed for three
-liveness cases (verdict, counts and loop index match); see PROGRESS.md. The TLA+ community modules
-are embedded (`stdlib/community`, MIT) with native versions of the operators TLC implements in
-Java. `goat conform` (trace conformance: does a recorded JSONL trace match a behaviour of the
-spec?) matches everystate on a 102-case corpus (`testdata/conform`), text and JSON.
-Not implemented yet: PlusCal translation,
-IOUtils' Java serialization. `-simulate` makes its own random choices (as everystate's differ from
-TLC's), and `-dump dot` names nodes with goat's fingerprints rather than TLC's.
-
-Known differences: for some liveness violations the cycle printed is a different (valid) cycle
-than TLC's; the banner names goat.
+Differences from everystate: `-dump dot` names nodes with goat's fingerprints (the harness
+renumbers them), `-simulate` makes its own random choices (as everystate's differ from TLC's),
+and the banner names goat. PlusCal is not translated.
 
 ## Performance
 

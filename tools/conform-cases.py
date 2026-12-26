@@ -3,8 +3,8 @@
 conform tests (MIT): specs, configurations and traces, run as `conform -trace t.jsonl`."""
 import json, os, shutil, sys
 
-out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), '../testdata/conform')
-src = '/tmp/research-everystate/src'
+src = sys.argv[1] if len(sys.argv) > 1 else 'everystate/src'
+out = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), '../testdata/conform')
 shutil.rmtree(out, ignore_errors=True)
 
 TWO = r"""---- MODULE Two ----

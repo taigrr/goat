@@ -366,7 +366,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 	}
 
 	if opts.Workers > 1 && !orderDependent(s) && len(c.otf) == 0 && c.dump == nil {
-		if !c.live && os.Getenv("EVERYSTATE_GO_COMMITTER") == "" {
+		if !c.live && os.Getenv("GOAT_COMMITTER") == "" {
 			return c.runLevels(ctx, deadlock)
 		}
 		return c.runParallel(ctx, deadlock)

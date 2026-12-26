@@ -1,4 +1,5 @@
-ORACLE ?= /tmp/es042/everystate
+ORACLE ?= everystate
+EVERYSTATE_SRC ?= everystate/src
 export CGO_ENABLED=0
 export TMPDIR := /tmp
 
@@ -18,4 +19,4 @@ compat: build
 golden: build
 	bin/compat -record -oracle $(ORACLE)
 corpus:
-	node tools/extract-corpus.mjs /tmp/research-everystate/src
+	node tools/extract-corpus.mjs $(EVERYSTATE_SRC)

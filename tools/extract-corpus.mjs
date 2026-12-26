@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const src = path.resolve(process.argv[2] ?? '/tmp/research-everystate/src');
+const src = path.resolve(process.argv[2] ?? 'everystate/src');
 const out = path.resolve(process.argv[3] ?? path.join(import.meta.dirname, '../testdata/upstream'));
 const T = path.join(src, 'test');
 fs.rmSync(out, { recursive: true, force: true });
