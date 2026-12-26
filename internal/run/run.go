@@ -444,7 +444,7 @@ func simulate(ctx context.Context, o Options, s *eval.Spec, out *bufio.Writer, f
 	if num == 0 && o.JSON {
 		num = 1000
 	}
-	opts := check.SimOptions{Num: num, Depth: o.Depth, Seed: o.Seed, Aril: o.Aril, NoDeadlock: o.NoDeadlock}
+	opts := check.SimOptions{Num: num, Depth: o.Depth, Seed: o.Seed, Aril: o.Aril, NoDeadlock: o.NoDeadlock, Workers: o.Workers}
 	if text {
 		opts.OnInitDone = func(n int64) {
 			fmt.Fprintf(out, "Computed %d initial states...\n", n)
