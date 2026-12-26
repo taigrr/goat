@@ -301,7 +301,8 @@ type liveness struct {
 	// partial restricts the graph to the expanded states (periodic checks)
 	partial bool
 	// disc is the discovery order of the last Tarjan search that ran.
-	disc map[int32]int
+	disc  map[int32]int
+	cache *atomCache
 }
 
 type pedge struct {
@@ -319,6 +320,9 @@ func (l *liveness) state(i int32) []value.Value {
 }
 
 func (l *liveness) atom(a *eval.LTL, s, t int32) bool {
+	if v, ok := l.cached(a, s, t); ok {
+		return v
+	}
 	if a.Action {
 		return l.c.s.EvalAtom(a, l.w, l.state(s), l.state(t))
 	}
@@ -891,18 +895,13 @@ func (c *checker) finish() (res *Result) {
 // temporalViolation checks the temporal properties on the state graph (partial: only the
 // expanded states, as the search goes on).
 func (c *checker) temporalViolation(partial bool) *Result {
-	fair := c.s.FairnessLTL()
+	if workers := c.liveWorkers(); workers > 1 && !partial && len(c.s.Temporal) > 0 && !orderDependent(c.s) {
+		return c.temporalParallel(workers)
+	}
 	for _, p := range c.s.Temporal {
-		neg := c.s.ToLTL(p.Node, true)
-		phi := c.s.LTLAnd(append(append([]*eval.LTL(nil), fair...), neg)...)
-		l := &liveness{c: c, b: makeBranch(phi), ids: map[pnode]int32{}, vals: map[int32][]value.Value{}, w: &eval.Worker{}, partial: partial}
-		l.t = buildTableau(l.b.tab)
-		v := l.find()
-		if v == nil {
-			continue
+		if r := c.checkProperty(p, partial, 1); r != nil {
+			return r
 		}
-		tr, loop := l.toResult(l.counterexample(v))
-		return &Result{Status: StatusLiveness, Name: p.Name, Trace: tr, LoopTo: loop}
 	}
 	return nil
 }
