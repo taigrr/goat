@@ -162,6 +162,7 @@ func init() {
 			return value.Intern(jsonString(v))
 		}),
 		"JsonSerialize": fn2(func(c *Ctx, f, v value.Value) value.Value {
+			c.S.denyIO("JsonSerialize")
 			v = value.Strict(v)
 			switch v.(type) {
 			case *value.Tuple, *value.Record:
@@ -174,6 +175,7 @@ func init() {
 			return value.Bool(true)
 		}),
 		"ndJsonSerialize": fn2(func(c *Ctx, f, v value.Value) value.Value {
+			c.S.denyIO("ndJsonSerialize")
 			t, ok := value.Strict(v).(*value.Tuple)
 			if !ok {
 				value.Fail("The second argument of ndJsonSerialize should be a sequence, but instead it is:\n%s", value.String(v))

@@ -45,6 +45,13 @@ type Options struct {
 	Text bool
 	// Progress, if set, is called with search statistics.
 	Progress func(Stats)
+	// Sandbox disables the operators that run commands or write files (IOExec, IOSerialize,
+	// Serialize, JsonSerialize, ndJsonSerialize, CSVWrite) and makes IOEnv empty. Use it
+	// when checking specifications you do not trust.
+	Sandbox bool
+	// MaxStates, if positive, stops the search with StatusStateLimit at this many distinct
+	// states, bounding memory.
+	MaxStates int64
 }
 
 // Stats are search statistics.
@@ -87,7 +94,8 @@ func Check(ctx context.Context, opts Options) (*Result, error) {
 		return nil, errors.New("goat: no specification given")
 	}
 	var buf bytes.Buffer
-	ro := run.Options{Spec: opts.Spec, Config: opts.Config, Workers: opts.Workers, NoDeadlock: opts.NoDeadlock, JSON: !opts.Text}
+	ro := run.Options{Spec: opts.Spec, Config: opts.Config, Workers: opts.Workers, NoDeadlock: opts.NoDeadlock, JSON: !opts.Text,
+		Sandbox: opts.Sandbox, MaxStates: opts.MaxStates}
 	if opts.Progress != nil {
 		ro.Progress = func(s check.Stats) { opts.Progress(Stats(s)) }
 	}

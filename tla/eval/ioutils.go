@@ -425,7 +425,10 @@ func javaIOError(err error, path string) string {
 }
 
 func init() {
-	override("IOUtils", "IOEnv", builtin{arity: 0, fn: func(*Ctx, *Env, []Node) value.Value {
+	override("IOUtils", "IOEnv", builtin{arity: 0, fn: func(c *Ctx, _ *Env, _ []Node) value.Value {
+		if c.S.Sandbox {
+			return value.MakeRecord(nil, nil)
+		}
 		var names []value.Str
 		var vals []value.Value
 		seen := map[string]bool{}
@@ -452,21 +455,26 @@ func init() {
 		}
 		return value.Int(n)
 	}))
-	override("IOUtils", "IOExec", fn1(func(_ *Ctx, cmd value.Value) value.Value {
+	override("IOUtils", "IOExec", fn1(func(c *Ctx, cmd value.Value) value.Value {
+		c.S.denyIO("IOExec")
 		return runCommand(commandArgs(cmd, "IOExec"), os.Environ())
 	}))
-	override("IOUtils", "IOEnvExec", fn2(func(_ *Ctx, env, cmd value.Value) value.Value {
+	override("IOUtils", "IOEnvExec", fn2(func(c *Ctx, env, cmd value.Value) value.Value {
+		c.S.denyIO("IOEnvExec")
 		e := envArg(env, "IOEnvExec")
 		return runCommand(commandArgs(cmd, "IOEnvExec"), e)
 	}))
-	override("IOUtils", "IOExecTemplate", fn2(func(_ *Ctx, tmpl, params value.Value) value.Value {
+	override("IOUtils", "IOExecTemplate", fn2(func(c *Ctx, tmpl, params value.Value) value.Value {
+		c.S.denyIO("IOExecTemplate")
 		return runCommand(templateCommand(tmpl, params), os.Environ())
 	}))
 	override("IOUtils", "IOEnvExecTemplate", builtin{arity: 3, fn: func(c *Ctx, env *Env, args []Node) value.Value {
+		c.S.denyIO("IOEnvExecTemplate")
 		e := envArg(eval(args[0], env, c), "IOEnvExecTemplate")
 		return runCommand(templateCommand(eval(args[1], env, c), eval(args[2], env, c)), e)
 	}})
 	override("IOUtils", "IOSerialize", builtin{arity: 3, fn: func(c *Ctx, env *Env, args []Node) value.Value {
+		c.S.denyIO("IOSerialize")
 		v := eval(args[0], env, c)
 		file := c.S.path(eval(args[1], env, c), 1, "IOSerialize")
 		if b, ok := eval(args[2], env, c).(value.Bool); !ok || bool(b) {
@@ -498,6 +506,7 @@ func init() {
 		return r.value()
 	}))
 	override("IOUtils", "Serialize", builtin{arity: 3, fn: func(c *Ctx, env *Env, args []Node) value.Value {
+		c.S.denyIO("Serialize")
 		payload, dest, options := eval(args[0], env, c), eval(args[1], env, c), eval(args[2], env, c)
 		if !isTXT(options) {
 			value.Fail("%s", serializeOnly)

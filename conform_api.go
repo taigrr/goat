@@ -28,6 +28,8 @@ type ConformOptions struct {
 	NoConstraints bool
 	// Text asks for ConformResult.Output in the command line's text format.
 	Text bool
+	// Sandbox is as in Options.
+	Sandbox bool
 }
 
 // ConformResult is the outcome of a conformance check.
@@ -57,7 +59,7 @@ func Conform(ctx context.Context, opts ConformOptions) (*ConformResult, error) {
 	if limit <= 0 {
 		limit = DefaultConformLimit
 	}
-	ro := run.ConformOptions{Spec: opts.Spec, Config: opts.Config, Trace: "trace", TraceText: opts.Trace,
+	ro := run.ConformOptions{Spec: opts.Spec, Config: opts.Config, Trace: "trace", TraceText: opts.Trace, Sandbox: opts.Sandbox,
 		Opts: conform.Options{Hidden: opts.Hidden, Stutter: opts.Stutter, Behavior: opts.Behavior, Limit: limit, NoConstraints: opts.NoConstraints}}
 	if opts.Trace == "" {
 		ro.TraceText = "\n"

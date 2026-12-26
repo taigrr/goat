@@ -45,6 +45,10 @@ const (
 
 // Options are the options of one check.
 type Options struct {
+	// Sandbox disables the IOUtils/CSV/Json operators that run commands or write files.
+	Sandbox bool
+	// MaxStates, if positive, stops the search at this many distinct states.
+	MaxStates  int64
 	Spec       string // path of the root module (.tla optional)
 	Config     string // path of the configuration file (default: SPEC.cfg)
 	NoDeadlock bool
@@ -164,6 +168,7 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 	if err != nil {
 		return loadError(o, out, err, finish)
 	}
+	s.Sandbox = o.Sandbox
 	if text {
 		for _, m := range s.ModuleOrder() {
 			if m != s.Name {
@@ -254,7 +259,7 @@ func check1(ctx context.Context, o Options, out *bufio.Writer) (oc Outcome) {
 			fmt.Fprintln(out, "Computing initial states...")
 		}
 	}
-	opts := check.Options{Workers: o.Workers, NoDeadlock: o.NoDeadlock, Progress: o.Progress, LnCheck: o.LnCheck, Dump: dump}
+	opts := check.Options{Workers: o.Workers, NoDeadlock: o.NoDeadlock, Progress: o.Progress, LnCheck: o.LnCheck, Dump: dump, MaxStates: o.MaxStates}
 	for _, k := range []string{"GOAT_LNCHECK_FIRST", "EVERYSTATE_LNCHECK_FIRST"} {
 		if v, err := strconv.ParseInt(os.Getenv(k), 10, 64); err == nil && v > 0 {
 			opts.LnFirst = v
@@ -493,6 +498,7 @@ type ConformOptions struct {
 	TraceText string
 	JSON      bool
 	Opts      conform.Options
+	Sandbox   bool
 }
 
 // Conform checks a recorded trace against a specification, as `everystate conform` does.
@@ -538,6 +544,7 @@ func Conform(o ConformOptions, w io.Writer) int {
 		}
 		return fail(exitParse, "parse", err.Error())
 	}
+	s.Sandbox = o.Sandbox
 	r := conform.Check(s, string(text), o.Opts)
 	if o.JSON {
 		out.WriteString(r.JSON() + "\n")

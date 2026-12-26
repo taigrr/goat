@@ -373,6 +373,7 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		c.checkLimit()
 		if pos >= p.q.n.Load() {
 			break
 		}

@@ -23,6 +23,12 @@ type Pred struct {
 	Def  *Def
 }
 
+func (s *Spec) denyIO(op string) {
+	if s.Sandbox {
+		value.Fail("%s is disabled: the model checker runs sandboxed (no commands, no file writes).", op)
+	}
+}
+
 // NotBoolean raises the error for a predicate whose value v is not a boolean; TLC locates
 // it at the whole definition, in an unnamed module.
 func (p Pred) NotBoolean(v value.Value) {
@@ -64,9 +70,11 @@ type Spec struct {
 	Assumes           []AssumeInfo
 
 	CheckDeadlock bool
-	View          Node
-	Alias         Node
-	Symmetry      Node
+	// Sandbox disables the operators that run commands or write files, and empties IOEnv.
+	Sandbox  bool
+	View     Node
+	Alias    Node
+	Symmetry Node
 
 	out    *printer
 	rng    *rand.Rand

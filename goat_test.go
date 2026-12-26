@@ -69,3 +69,46 @@ func TestConform(t *testing.T) {
 		t.Fatalf("unexpected result: %+v\n%s", res, res.Output)
 	}
 }
+
+func TestSandbox(t *testing.T) {
+	src := goat.Source{Module: `---- MODULE S ----
+EXTENDS IOUtils, TLC
+ASSUME PrintT(IOExec(<<"echo", "hi">>))
+====`, Config: ""}
+	res, err := goat.CheckSource(context.Background(), src, goat.Options{Sandbox: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != goat.StatusError || !strings.Contains(res.Message, "IOExec is disabled") {
+		t.Fatalf("status %q message %q", res.Status, res.Message)
+	}
+	env := goat.Source{Module: `---- MODULE E ----
+EXTENDS IOUtils
+ASSUME DOMAIN IOEnv = {}
+====`}
+	res, err = goat.CheckSource(context.Background(), env, goat.Options{Sandbox: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Status != goat.StatusOK {
+		t.Fatalf("IOEnv in a sandbox: status %q message %q", res.Status, res.Message)
+	}
+}
+
+func TestMaxStates(t *testing.T) {
+	src := goat.Source{Module: `---- MODULE M ----
+EXTENDS Naturals
+VARIABLE x
+Init == x = 0
+Next == x' = x + 1
+====`, Config: "INIT Init\nNEXT Next\n"}
+	for _, workers := range []int{1, 4} {
+		res, err := goat.CheckSource(context.Background(), src, goat.Options{MaxStates: 1000, Workers: workers})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Status != goat.StatusStateLimit || res.Distinct < 1000 {
+			t.Fatalf("workers %d: status %q distinct %d", workers, res.Status, res.Distinct)
+		}
+	}
+}

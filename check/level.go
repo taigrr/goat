@@ -122,6 +122,7 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		c.checkLimit()
 		if frontier[0].level >= 1<<15 || len(frontier) >= 1<<27 {
 			return c.levelFallback(ctx, deadlock, ms, frontier)
 		}

@@ -84,6 +84,7 @@ func regGammaP(a, x float64) float64 {
 
 func init() {
 	override("CSV", "CSVWrite", builtin{arity: 3, fn: func(c *Ctx, env *Env, args []Node) value.Value {
+		c.S.denyIO("CSVWrite")
 		tmpl := strArg(eval(args[0], env, c), 0, "CSVWrite")
 		vals := argSeq(eval(args[1], env, c), 1, "CSVWrite")
 		file := strArg(eval(args[2], env, c), 2, "CSVWrite")

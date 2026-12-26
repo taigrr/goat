@@ -17,6 +17,7 @@ const (
 	StatusError          = check.StatusError
 	StatusIncomplete     = check.StatusIncomplete
 	StatusSetupError     = "setup-error"
+	StatusStateLimit     = check.StatusStateLimit
 )
 
 // ConformResult.Status values (ConformResult can also report StatusSetupError).

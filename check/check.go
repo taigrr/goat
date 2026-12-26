@@ -4,6 +4,7 @@ package check
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sort"
 
@@ -22,6 +23,8 @@ const (
 	StatusLiveness       = "liveness"
 	StatusAssumption     = "assumption"
 	StatusActionProperty = "action-property"
+	// StatusStateLimit is goat's own: the search stopped at Options.MaxStates distinct states.
+	StatusStateLimit = "state-limit"
 )
 
 // Options control a check.
@@ -52,6 +55,15 @@ type Options struct {
 	Dump *Dump
 	// OnInitDone, if set, is called when the initial states have been computed.
 	OnInitDone func(distinct int64)
+	// MaxStates, if positive, stops the search once this many distinct states are found.
+	MaxStates int64
+}
+
+// checkLimit stops the search when it has found Options.MaxStates distinct states.
+func (c *checker) checkLimit() {
+	if c.opts.MaxStates > 0 && int64(len(c.states)) >= c.opts.MaxStates {
+		c.stop(&Result{Status: StatusStateLimit, Message: fmt.Sprintf("The search stopped at the limit of %d distinct states.", c.opts.MaxStates)})
+	}
 }
 
 // Stats are search statistics.
@@ -438,6 +450,7 @@ func Check(ctx context.Context, s *eval.Spec, opts Options) (res *Result, err er
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		c.checkLimit()
 		i = c.queue[c.qhead]
 		c.qhead++
 		cur = c.states[i]
