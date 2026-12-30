@@ -6,7 +6,7 @@
 (*   check/livepar.go:226-261  temporalParallel: one goroutine per         *)
 (*                             property behind a semaphore of size workers,*)
 (*                             recover -> failed, wg.Wait, first property  *)
-(*                             in order that failed or found a violation  *)
+(*                             in order that failed (and fails on recheck)*)
 (*                             wins; a failed one is rechecked thawed      *)
 (*   check/livepar.go:92-128   precompute: atom cells filled by a pool,    *)
 (*                             unknown on any panic, read after wg.Wait    *)
@@ -43,7 +43,7 @@ SeqFirst(i) == IF i > P THEN <<"nil", 0>> ELSE IF Verdict[i] = "viol" THEN <<"vi
 
 RECURSIVE FirstIdx(_)
 FirstIdx(i) == IF i > P THEN <<"nil", 0>>
-               ELSE IF out[i] = "failed" THEN IF Verdict[i] = "viol" THEN <<"viol", i>> ELSE <<"nil", i>>
+               ELSE IF out[i] = "failed" THEN IF Verdict[i] = "viol" THEN <<"viol", i>> ELSE FirstIdx(i + 1)
                ELSE IF out[i] = "viol" THEN <<"viol", i>> ELSE FirstIdx(i + 1)
 
 Merge == \A i \in Props : pc[i] = "exited"

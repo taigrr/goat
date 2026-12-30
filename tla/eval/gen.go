@@ -297,11 +297,11 @@ func (g *gen) run(n Node, env *Env, k *cont) {
 func (g *gen) unchangedC(u *uc, n Node, env *Env, k *cont) {
 	switch u.state.Load() {
 	case 1:
-		g.unchangedVars(u.vars, k)
+		g.unchangedVars(*u.vars.Load(), k)
 		return
 	case 0:
 		if vs, ok := unchangedVars(n, env); ok {
-			u.vars = vs
+			u.vars.Store(&vs)
 			u.state.Store(1)
 			g.unchangedVars(vs, k)
 			return
