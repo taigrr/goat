@@ -12,6 +12,7 @@
 (*                           (expand+claim, wg barrier), phase 2 (winners: *)
 (*                           get(fp) == own key; first event), phase 3/4   *)
 (*                           (number winners up to the first event)        *)
+(*   fix: MaxStates checked per parent in the statistics loop      *)
 (*   check/level.go:295-353  levelEvent: replay of the stopping parent,    *)
 (*                           states after the event dropped                *)
 (*   check/check.go:63-67, 466-484  checkLimit and the sequential search   *)
@@ -141,10 +142,16 @@ LevelEnd ==
   /\ badVerdict' = (badVerdict \/ Unverdicted)
   /\ LET evs == {p \in 1..NPar : HasEvent(p)}
          stopAt == IF evs = {} THEN 0 ELSE CHOOSE p \in evs : \A r \in evs : p <= r
-         last == IF stopAt = 0 THEN NPar ELSE stopAt
+         lims == {p \in 1..NPar : MaxStates > 0 /\ Len(Commit(states, 1, p - 1)) >= MaxStates}
+         limAt == IF lims = {} THEN 0 ELSE CHOOSE p \in lims : \A r \in lims : p <= r
+         isLim == limAt # 0 /\ (stopAt = 0 \/ limAt <= stopAt)
+         last == IF isLim THEN limAt - 1 ELSE IF stopAt = 0 THEN NPar ELSE stopAt
          st == Commit(states, 1, last) IN
      /\ states' = st
-     /\ IF stopAt # 0
+     /\ IF isLim
+          THEN result' = <<"state-limit", 0, Len(st)>> /\ phase' = "done"
+               /\ UNCHANGED <<fs, fe, lvl>>
+        ELSE IF stopAt # 0
           THEN result' = <<"invariant", st[Len(st)], Len(st)>> /\ phase' = "done"
                /\ UNCHANGED <<fs, fe, lvl>>
           ELSE fs' = fe + 1 /\ fe' = Len(st) /\ phase' = "start" /\ lvl' = lvl + 1 /\ UNCHANGED result

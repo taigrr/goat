@@ -147,6 +147,8 @@ type checker struct {
 	edges     []liveEdge
 	edgeStart []int64
 	edgeCnt   []int32
+	// exclusive, if set, runs f with the parallel workers paused and strings thawed.
+	exclusive func(f func())
 }
 
 // checkActions checks the implied actions ([][A]_v properties) on a step.

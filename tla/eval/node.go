@@ -323,7 +323,7 @@ type nUnchanged struct {
 // uc caches the variables of an UNCHANGED operand (0 unknown, 1 variables, 2 not variables).
 type uc struct {
 	state atomic.Int32
-	vars  []int
+	vars  atomic.Pointer[[]int]
 }
 
 type nEnabled struct {

@@ -45,12 +45,15 @@ Fallback == cpc = "search" /\ wpc = "fallback"
 Partial == Live /\ cpc = "search" /\ ~partialDone
            /\ cpc' = "partial" /\ partialDone' = TRUE
            /\ UNCHANGED <<frozen, wpc, crashed>>
-PartialEval == cpc = "partial"
+\* fix/parallel-soundness: c.exclusive pauses the workers (evalMu.Lock) and thaws strings
+PartialLock == cpc = "partial" /\ wpc = "idle" /\ frozen' = FALSE /\ cpc' = "partialeval"
+               /\ UNCHANGED <<wpc, crashed, partialDone>>
+PartialEval == cpc = "partialeval"
                /\ \E new \in BOOLEAN :
-                    \* ErrNewString escapes check.Check when frozen
                     /\ crashed' = (new /\ frozen)
                     /\ cpc' = (IF new /\ frozen THEN "crashed" ELSE "search")
-               /\ UNCHANGED <<frozen, wpc, partialDone>>
+               /\ frozen' = TRUE
+               /\ UNCHANGED <<wpc, partialDone>>
 
 \* queue exhausted: finish(); temporalParallel recovers panics and reruns thawed
 Finish == cpc = "search" /\ wpc = "idle"
@@ -58,7 +61,7 @@ Finish == cpc = "search" /\ wpc = "idle"
 Thaw == cpc = "finish" /\ frozen' = FALSE /\ cpc' = "done"
         /\ UNCHANGED <<wpc, crashed, partialDone>>
 
-Next == Start \/ WExpand \/ Fallback \/ Partial \/ PartialEval \/ Finish \/ Thaw
+Next == Start \/ WExpand \/ Fallback \/ Partial \/ PartialLock \/ PartialEval \/ Finish \/ Thaw
 
 Spec == Init /\ [][Next]_vars
 

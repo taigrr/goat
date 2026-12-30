@@ -251,7 +251,10 @@ func (c *checker) temporalParallel(workers int) *Result {
 	value.SetFrozen(false)
 	for i, r := range out {
 		if r.failed {
-			return c.checkProperty(props[i], false, 1)
+			if res := c.checkProperty(props[i], false, 1); res != nil {
+				return res
+			}
+			continue
 		}
 		if r.res != nil {
 			return r.res

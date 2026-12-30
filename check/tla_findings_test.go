@@ -39,7 +39,6 @@ Live == <>(ToString(x + 1000) = "1040")
 // value interning is frozen; a temporal atom that builds a new string panics with
 // ErrNewString out of check.Check instead of giving the sequential result.
 func TestFindingGOAT1PartialLivenessFrozen(t *testing.T) {
-	t.Skip("TLA finding GOAT-1: not fixed")
 	for _, workers := range []int{4, 1} {
 		func() {
 			defer func() {
@@ -72,7 +71,6 @@ Inv == x + y # 32 \/ x # 3
 // than one worker it overshoots the limit and can report a violation the sequential search
 // never reaches (the documentation says results do not depend on Workers).
 func TestFindingGOAT2LevelsMaxStates(t *testing.T) {
-	t.Skip("TLA finding GOAT-2: not fixed")
 	var got [2]*check.Result
 	for i, workers := range []int{1, 4} {
 		s := loadSrc(t, "Wide", wide, "INIT Init\nNEXT Next\nINVARIANT Inv\n")
@@ -104,7 +102,6 @@ Fails == <>(x = 3)
 // parallel check panicked even when that property holds, so the properties after it are
 // never looked at: a violated property is reported as ok.
 func TestFindingGOAT3TemporalMergeSkipsProperties(t *testing.T) {
-	t.Skip("TLA finding GOAT-3: not fixed")
 	for _, workers := range []int{4, 1} {
 		s := loadSrc(t, "TwoProps", twoProps, "SPECIFICATION Spec\nPROPERTIES Holds Fails\n")
 		r, err := check.Check(context.Background(), s, check.Options{Workers: workers, LnCheck: "final"})
