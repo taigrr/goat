@@ -361,7 +361,17 @@ func (c *checker) runParallel(ctx context.Context, deadlock bool) (*Result, erro
 		wg.Add(1)
 		go func(id int) { defer wg.Done(); p.worker(id) }(i)
 	}
+	c.exclusive = func(f func()) {
+		p.evalMu.Lock()
+		value.SetFrozen(false)
+		defer func() {
+			value.SetFrozen(true)
+			p.evalMu.Unlock()
+		}()
+		f()
+	}
 	defer func() {
+		c.exclusive = nil
 		p.stop.Store(true)
 		wg.Wait()
 		value.SetFrozen(false)

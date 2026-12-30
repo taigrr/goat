@@ -139,7 +139,7 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 					defer wg.Done()
 					for {
 						start := int(next.Add(chunk)) - chunk
-						if start >= len(frontier) {
+						if start >= len(frontier) || ctx.Err() != nil {
 							return
 						}
 						for i := start; i < min(start+chunk, len(frontier)); i++ {
@@ -159,6 +159,9 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 			}
 			results[i].exp = exp
 		})
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if fallback.Load() {
 			// a new string would be interned: undo this level's claims and continue with the
 			// committer-based search, which handles that deterministically
@@ -266,6 +269,17 @@ func (c *checker) runLevels(ctx context.Context, deadlock bool) (*Result, error)
 		// statistics
 		for i := 0; i < last; i++ {
 			r := &results[i]
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			if c.opts.MaxStates > 0 && int64(base+offs[i]) >= c.opts.MaxStates {
+				// the sequential search stops before expanding frontier[i]
+				c.states = c.states[:base+offs[i]]
+				for _, it := range nextLevel[:offs[i]] {
+					c.queue = append(c.queue, it.idx)
+				}
+				c.checkLimit()
+			}
 			c.qhead++
 			if i == stopAt {
 				return c.levelEvent(r, frontier, i, base+offs[i], nextLevel[:offs[i+1]]), nil

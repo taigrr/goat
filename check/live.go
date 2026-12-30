@@ -922,7 +922,13 @@ func (c *checker) expandedState(i int32) {
 	if c.opts.OnPartialLiveness != nil {
 		c.opts.OnPartialLiveness(int64(c.qhead))
 	}
-	if v := c.temporalViolation(true); v != nil {
+	var v *Result
+	if c.exclusive != nil {
+		c.exclusive(func() { v = c.temporalViolation(true) })
+	} else {
+		v = c.temporalViolation(true)
+	}
+	if v != nil {
 		v.LiveChecked = true
 		c.stop(v)
 	}
